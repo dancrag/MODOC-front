@@ -1,0 +1,201 @@
+import { TestBed, ComponentFixture } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+import { PanelCompradorComponent } from './panel-comprador.component';
+import { AuthService } from '../../services/auth.service';
+import { OrdenService } from '../../services/orden.service';
+
+describe('PanelCompradorComponent — importes y subtotal', () => {
+  let fixture: ComponentFixture<PanelCompradorComponent>;
+  let component: PanelCompradorComponent;
+  let el: HTMLElement;
+
+  const authService = {
+    getCurrentUser: vi.fn(),
+    logout: vi.fn()
+  };
+  const ordenService = {
+    getOrdenes: vi.fn(),
+    createOrden: vi.fn(),
+    actualizarOrden: vi.fn(),
+    enviarOrden: vi.fn(),
+    corregirOrden: vi.fn()
+  };
+
+  async function setup(ordenes: any[] = []): Promise<void> {
+    authService.getCurrentUser.mockReset().mockReturnValue({ id: 'c1', nombre: 'Comprador', email: 'c@modoc.com', roles: ['COMPRADOR'] });
+    ordenService.getOrdenes.mockReset().mockReturnValue(of(ordenes));
+    ordenService.createOrden.mockReset();
+    ordenService.actualizarOrden.mockReset();
+    await TestBed.configureTestingModule({
+      imports: [PanelCompradorComponent],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: authService },
+        { provide: OrdenService, useValue: ordenService }
+      ]
+    }).compileComponents();
+    fixture = TestBed.createComponent(PanelCompradorComponent);
+    component = fixture.componentInstance;
+    el = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+  }
+
+  // Zoneless: los cambios programáticos no marcan la vista; se marca antes de renderizar.
+  function render(): void {
+    (component as any).cdr.markForCheck();
+    fixture.detectChanges();
+  }
+
+  function openForm(): void {
+    component.showForm = true;
+    render();
+  }
+
+  function addMaterial(cantidad: string, precioUnitario: string): void {
+    component.addPartidaMaterial();
+    component.partidasMaterial.at(component.partidasMaterial.length - 1).patchValue({
+      descripcion: 'Tornillo', cantidad, unidad: 'PZA', precioUnitario
+    });
+  }
+
+  function addHoras(horas: string, tarifaHora: string): void {
+    component.addPartidaHoras();
+    component.partidasHoras.at(component.partidasHoras.length - 1).patchValue({
+      actividad: 'Instalación', persona: 'Juan', horas, tarifaHora
+    });
+  }
+
+  function importes(): string[] {
+    return Array.from(el.querySelectorAll('.partida-card .importe-partida')).map(e => e.textContent!.trim());
+  }
+
+  function totales(): { subtotal: string; iva: string; total: string } {
+    const txt = (sel: string) => el.querySelector(`.totales-form ${sel}`)?.textContent?.trim() ?? '';
+    return { subtotal: txt('.subtotal-valor'), iva: txt('.iva-valor'), total: txt('.total-valor') };
+  }
+
+  it('S10: muestra el importe de cada partida de material y de horas', async () => {
+    await setup();
+    openForm();
+    addMaterial('2', '10.50');
+    addHoras('3', '100');
+    render();
+    expect(importes()).toEqual(['Importe: $21.00', 'Importe: $300.00']);
+  });
+
+  it('S10: valores vacíos o inválidos muestran $0.00', async () => {
+    await setup();
+    openForm();
+    component.addPartidaMaterial();
+    addHoras('abc', '100');
+    render();
+    expect(importes()).toEqual(['Importe: $0.00', 'Importe: $0.00']);
+    expect(totales()).toEqual({ subtotal: '$0.00', iva: '$0.00', total: '$0.00' });
+  });
+
+  it('S11: muestra subtotal, IVA 16% y total con partidas mixtas', async () => {
+    await setup();
+    openForm();
+    addMaterial('2', '10.50');
+    addHoras('3', '100');
+    render();
+    expect(totales()).toEqual({ subtotal: '$321.00', iva: '$51.36', total: '$372.36' });
+  });
+
+  it('S10/S11: recalcula al cambiar un valor y al eliminar una partida', async () => {
+    await setup();
+    openForm();
+    addMaterial('2', '10.50');
+    addHoras('3', '100');
+    render();
+
+    component.partidasMaterial.at(0).patchValue({ cantidad: '4' });
+    render();
+    expect(importes()).toEqual(['Importe: $42.00', 'Importe: $300.00']);
+    expect(totales()).toEqual({ subtotal: '$342.00', iva: '$54.72', total: '$396.72' });
+
+    component.removePartidaHoras(0);
+    render();
+    expect(importes()).toEqual(['Importe: $42.00']);
+    expect(totales()).toEqual({ subtotal: '$42.00', iva: '$6.72', total: '$48.72' });
+  });
+
+  it('PRESERVE: createOrden sigue enviando el mismo subtotal/iva/total', async () => {
+    await setup();
+    ordenService.createOrden.mockReturnValue(of({ folio: 'OC-2025-0001', tipo: 'MIXTA' }));
+    component.ordenForm.patchValue({ proveedor: 'ACME' });
+    addMaterial('2', '10.50');
+    addHoras('3', '100');
+    component.onCreateOrden();
+    const subtotal = 10.5 * 2 + 100 * 3;
+    expect(ordenService.createOrden).toHaveBeenCalledTimes(1);
+    expect(ordenService.createOrden).toHaveBeenCalledWith(expect.objectContaining({
+      proveedor: 'ACME',
+      tipo: 'MIXTA',
+      estatus: 'BORRADOR',
+      subtotal,
+      iva: subtotal * 0.16,
+      total: subtotal + subtotal * 0.16
+    }));
+  });
+
+  it('PRESERVE: actualizarOrden sigue enviando el mismo subtotal/iva/total', async () => {
+    await setup();
+    ordenService.actualizarOrden.mockReturnValue(of({ folio: 'OC-2025-0001' }));
+    component.onEditar({
+      id: 7, folio: 'OC-2025-0001', tipo: 'COMPRA', proveedor: 'ACME', estatus: 'BORRADOR',
+      fechaSolicitud: '2025-01-15', fechaRequerida: '2025-01-20',
+      partidasMaterial: [{ descripcion: 'Tornillo', cantidad: 2, unidad: 'PZA', precioUnitario: 10.5 }],
+      partidasHoras: []
+    } as any);
+    component.onGuardarEdicion();
+    expect(ordenService.actualizarOrden).toHaveBeenCalledWith(7, expect.objectContaining({
+      subtotal: 21, iva: 21 * 0.16, total: 21 + 21 * 0.16
+    }));
+  });
+
+  it('S12: las tarjetas del listado muestran partidas con importe y subtotal', async () => {
+    await setup([
+      {
+        id: 1, folio: 'OC-2025-0001', tipo: 'MIXTA', proveedor: 'ACME', estatus: 'BORRADOR',
+        fechaSolicitud: '2025-01-15', fechaRequerida: '2025-01-20',
+        partidasMaterial: [{ descripcion: 'Tornillo', cantidad: 2, unidad: 'PZA', precioUnitario: 10.5, importe: 21 }],
+        partidasHoras: [{ actividad: 'Instalación', persona: 'Juan', horas: 3, tarifaHora: 100 }],
+        subtotal: 321, iva: 51.36, total: 372.36
+      },
+      {
+        id: 2, folio: 'OC-2025-0002', tipo: 'COMPRA', proveedor: 'Beta', estatus: 'RECHAZADA',
+        fechaSolicitud: '2025-01-15', fechaRequerida: '2025-01-20', motivoRechazo: 'Caro',
+        partidasMaterial: [{ descripcion: 'Cable', cantidad: 5, unidad: 'M', precioUnitario: 4, importe: 20 }],
+        partidasHoras: [],
+        subtotal: 20, iva: 3.2, total: 23.2
+      }
+    ]);
+    render();
+    const cards = Array.from(el.querySelectorAll('.orden-card'));
+    expect(cards.length).toBe(2);
+
+    const activa = cards[0];
+    const lineas = Array.from(activa.querySelectorAll('.orden-partidas .partida-linea')).map(e => e.textContent!.replace(/\s+/g, ' ').trim());
+    expect(lineas.length).toBe(2);
+    expect(lineas[0]).toContain('Tornillo');
+    expect(lineas[0]).toContain('2 PZA');
+    expect(lineas[0]).toContain('$10.50');
+    expect(lineas[0]).toContain('$21.00');
+    expect(lineas[1]).toContain('Instalación');
+    expect(lineas[1]).toContain('Juan');
+    expect(lineas[1]).toContain('3 h');
+    expect(lineas[1]).toContain('$100.00');
+    expect(lineas[1]).toContain('$300.00'); // calculado: no viene importe del backend
+    expect(activa.querySelector('.orden-subtotal')?.textContent).toContain('$321.00');
+    expect(activa.textContent).toContain('$372.36'); // Total existente se conserva
+
+    const rechazada = cards[1];
+    const lineasR = Array.from(rechazada.querySelectorAll('.orden-partidas .partida-linea')).map(e => e.textContent!.replace(/\s+/g, ' ').trim());
+    expect(lineasR.length).toBe(1);
+    expect(lineasR[0]).toContain('Cable');
+    expect(lineasR[0]).toContain('$20.00');
+    expect(rechazada.querySelector('.orden-subtotal')?.textContent).toContain('$20.00');
+  });
+});

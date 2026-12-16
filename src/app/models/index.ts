@@ -47,6 +47,8 @@ export interface Orden {
   observaciones?: string;
   estatus: EstadusOrden;
   partidas: (PartidaMaterial | PartidaHoras)[];
+  partidasMaterial?: PartidaMaterial[];
+  partidasHoras?: PartidaHoras[];
   subtotal?: number;
   iva?: number;
   total?: number;

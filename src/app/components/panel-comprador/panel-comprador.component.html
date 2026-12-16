@@ -147,6 +147,7 @@
                   />
                 </div>
               </div>
+              <div class="importe-partida">Importe: ${{ importeMaterial(i) | number: '1.2-2' }}</div>
             </div>
           </div>
         </div>
@@ -224,7 +225,24 @@
                   />
                 </div>
               </div>
+              <div class="importe-partida">Importe: ${{ importeHoras(i) | number: '1.2-2' }}</div>
             </div>
+          </div>
+        </div>
+
+        <!-- TOTALES -->
+        <div class="totales-form">
+          <div class="total-linea">
+            <span class="label">Subtotal:</span>
+            <span class="subtotal-valor">${{ totales.subtotal | number: '1.2-2' }}</span>
+          </div>
+          <div class="total-linea">
+            <span class="label">IVA (16%):</span>
+            <span class="iva-valor">${{ totales.iva | number: '1.2-2' }}</span>
+          </div>
+          <div class="total-linea total-final">
+            <span class="label">Total:</span>
+            <span class="total-valor amount">${{ totales.total | number: '1.2-2' }}</span>
           </div>
         </div>
 
@@ -290,6 +308,25 @@
           </div>
         </div>
 
+        <div class="orden-partidas" *ngIf="partidasMaterialDe(orden).length + partidasHorasDe(orden).length > 0">
+          <div class="partida-linea" *ngFor="let p of partidasMaterialDe(orden)">
+            <span class="partida-desc">{{ p.descripcion }}</span>
+            <span>{{ p.cantidad }} {{ p.unidad }}</span>
+            <span>× ${{ p.precioUnitario | number: '1.2-2' }}</span>
+            <span class="partida-importe">${{ importeListadoMaterial(p) | number: '1.2-2' }}</span>
+          </div>
+          <div class="partida-linea" *ngFor="let p of partidasHorasDe(orden)">
+            <span class="partida-desc">{{ p.actividad }} ({{ p.persona }})</span>
+            <span>{{ p.horas }} h</span>
+            <span>× ${{ p.tarifaHora | number: '1.2-2' }}</span>
+            <span class="partida-importe">${{ importeListadoHoras(p) | number: '1.2-2' }}</span>
+          </div>
+          <div class="orden-subtotal">
+            <span class="label">Subtotal:</span>
+            <span>${{ subtotalListado(orden) | number: '1.2-2' }}</span>
+          </div>
+        </div>
+
         <!-- BOTÓN ENVIAR (solo si está en BORRADOR) -->
         <div class="orden-actions" *ngIf="orden.estatus === 'BORRADOR'">
           <button
@@ -344,6 +381,25 @@
           <div class="detail">
             <span class="label">Total:</span>
             <span class="amount">${{ orden.total | number: '1.2-2' }}</span>
+          </div>
+        </div>
+
+        <div class="orden-partidas" *ngIf="partidasMaterialDe(orden).length + partidasHorasDe(orden).length > 0">
+          <div class="partida-linea" *ngFor="let p of partidasMaterialDe(orden)">
+            <span class="partida-desc">{{ p.descripcion }}</span>
+            <span>{{ p.cantidad }} {{ p.unidad }}</span>
+            <span>× ${{ p.precioUnitario | number: '1.2-2' }}</span>
+            <span class="partida-importe">${{ importeListadoMaterial(p) | number: '1.2-2' }}</span>
+          </div>
+          <div class="partida-linea" *ngFor="let p of partidasHorasDe(orden)">
+            <span class="partida-desc">{{ p.actividad }} ({{ p.persona }})</span>
+            <span>{{ p.horas }} h</span>
+            <span>× ${{ p.tarifaHora | number: '1.2-2' }}</span>
+            <span class="partida-importe">${{ importeListadoHoras(p) | number: '1.2-2' }}</span>
+          </div>
+          <div class="orden-subtotal">
+            <span class="label">Subtotal:</span>
+            <span>${{ subtotalListado(orden) | number: '1.2-2' }}</span>
           </div>
         </div>
 
