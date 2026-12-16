@@ -1,0 +1,22 @@
+# Dependencias y salidas de compilación locales: se regeneran dentro de la imagen
+node_modules/
+dist/
+.angular/
+out-tsc/
+tmp/
+coverage/
+npm-debug.log
+yarn-error.log
+
+# IDEs y sistema
+.idea/
+.vscode/
+.DS_Store
+
+# Git y Docker
+.git
+.gitignore
+.dockerignore
+Dockerfile
+docker-compose.yml
+DOCKER.md
