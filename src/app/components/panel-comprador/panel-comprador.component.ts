@@ -1,12 +1,27 @@
 import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, FormArray } from '@angular/forms';
+import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, FormArray, AbstractControl } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { OrdenService } from '../../services/orden.service';
 import { Orden, TipoOrden, Unidad, EstadusOrden } from '../../models';
 import { calcularImporte, extraerPartidas } from '../../utils/importes';
 import { OrdenPartidasComponent } from '../orden-partidas/orden-partidas.component';
+import {
+  fechaLocalISO,
+  fechaNoFutura,
+  fechaRequeridaNoAnterior,
+  mensajeBackend,
+  mensajeError,
+  numeroDecimal,
+  rangoPositivo,
+  MENSAJE_FECHA_REQUERIDA_ANTERIOR,
+  MENSAJE_SIN_PARTIDAS
+} from '../../utils/validaciones';
+
+const MAX_IMPORTE = 999999.99;
+const MAX_CANTIDAD = 999999.999;
+const MAX_HORAS = 160;
 
 const IVA_TASA = 0.16;
 
@@ -30,6 +45,7 @@ export class PanelCompradorComponent implements OnInit {
 
   tipoOrdenCalculado: TipoOrden | null = null;
   unidades = Object.values(Unidad);
+  readonly mensajeSinPartidas = MENSAJE_SIN_PARTIDAS;
 
   constructor(
     private fb: FormBuilder,
@@ -40,12 +56,31 @@ export class PanelCompradorComponent implements OnInit {
   ) {
     this.ordenForm = this.fb.group({
       proveedor: ['', [Validators.required, Validators.maxLength(150)]],
-      fechaSolicitud: [new Date().toISOString().split('T')[0], Validators.required],
-      fechaRequerida: [new Date().toISOString().split('T')[0], Validators.required],
+      fechaSolicitud: [fechaLocalISO(), [Validators.required, fechaNoFutura]],
+      fechaRequerida: [fechaLocalISO(), Validators.required],
       observaciones: ['', Validators.maxLength(500)],
       partidasMaterial: this.fb.array([]),
       partidasHoras: this.fb.array([])
-    });
+    }, { validators: fechaRequeridaNoAnterior });
+  }
+
+  /** Mensaje de validación de un control (solo cuando fue tocado). */
+  errorCampo(control: AbstractControl | null): string | null {
+    return mensajeError(control);
+  }
+
+  /** Fecha Requerida: su propio error o el cruzado con Fecha de Solicitud (al tocar cualquiera). */
+  errorFechaRequerida(): string | null {
+    const propio = mensajeError(this.ordenForm.get('fechaRequerida'));
+    if (propio) return propio;
+    const tocada = this.ordenForm.get('fechaSolicitud')!.touched || this.ordenForm.get('fechaRequerida')!.touched;
+    return tocada && this.ordenForm.hasError('fechaRequeridaAnterior') ? MENSAJE_FECHA_REQUERIDA_ANTERIOR : null;
+  }
+
+  /** Aviso "sin partidas" una vez que el formulario fue tocado o editado. */
+  get mostrarErrorPartidas(): boolean {
+    const total = this.partidasMaterial.length + this.partidasHoras.length;
+    return total === 0 && (this.ordenForm.touched || this.ordenForm.dirty);
   }
 
 
@@ -97,9 +132,9 @@ export class PanelCompradorComponent implements OnInit {
   addPartidaMaterial(): void {
     const partida = this.fb.group({
       descripcion: ['', [Validators.required, Validators.maxLength(200)]],
-      cantidad: ['', [Validators.required, Validators.pattern(/^\d+(\.\d{1,3})?$/)]],
+      cantidad: ['', [Validators.required, numeroDecimal(3), rangoPositivo(MAX_CANTIDAD)]],
       unidad: ['PZA', Validators.required],
-      precioUnitario: ['', [Validators.required, Validators.pattern(/^\d+(\.\d{1,2})?$/)]]
+      precioUnitario: ['', [Validators.required, numeroDecimal(2), rangoPositivo(MAX_IMPORTE)]]
     });
     this.partidasMaterial.push(partida);
     this.calcularTipoOrden();
@@ -109,8 +144,8 @@ export class PanelCompradorComponent implements OnInit {
     const partida = this.fb.group({
       actividad: ['', [Validators.required, Validators.maxLength(200)]],
       persona: ['', [Validators.required, Validators.maxLength(100)]],
-      horas: ['', [Validators.required, Validators.pattern(/^\d+(\.\d{1,2})?$/)]],
-      tarifaHora: ['', [Validators.required, Validators.pattern(/^\d+(\.\d{1,2})?$/)]]
+      horas: ['', [Validators.required, numeroDecimal(2), rangoPositivo(MAX_HORAS, 'maxHoras')]],
+      tarifaHora: ['', [Validators.required, numeroDecimal(2), rangoPositivo(MAX_IMPORTE)]]
     });
     this.partidasHoras.push(partida);
     this.calcularTipoOrden();
@@ -118,11 +153,13 @@ export class PanelCompradorComponent implements OnInit {
 
   removePartidaMaterial(index: number): void {
     this.partidasMaterial.removeAt(index);
+    this.partidasMaterial.markAsTouched();
     this.calcularTipoOrden();
   }
 
   removePartidaHoras(index: number): void {
     this.partidasHoras.removeAt(index);
+    this.partidasHoras.markAsTouched();
     this.calcularTipoOrden();
   }
 
@@ -192,8 +229,8 @@ export class PanelCompradorComponent implements OnInit {
         this.success = `✓ Orden creada exitosamente. Folio: ${orden.folio}. Tipo: ${orden.tipo}`;
         this.ordenForm.reset({
           proveedor: '',
-          fechaSolicitud: new Date().toISOString().split('T')[0],
-          fechaRequerida: new Date().toISOString().split('T')[0],
+          fechaSolicitud: fechaLocalISO(),
+          fechaRequerida: fechaLocalISO(),
           observaciones: ''
         });
         this.partidasMaterial.clear();
@@ -205,7 +242,8 @@ export class PanelCompradorComponent implements OnInit {
       },
       error: (err) => {
         this.loading = false;
-        this.error = 'Error al crear la orden. Intenta de nuevo.';
+        this.error = mensajeBackend(err, 'Error al crear la orden. Intenta de nuevo.');
+        this.cdr.markForCheck();
         console.error('Error:', err);
       }
     });
@@ -301,7 +339,8 @@ export class PanelCompradorComponent implements OnInit {
       },
       error: (err) => {
         this.loading = false;
-        this.error = 'Error al actualizar la orden. Intenta de nuevo.';
+        this.error = mensajeBackend(err, 'Error al actualizar la orden. Intenta de nuevo.');
+        this.cdr.markForCheck();
         console.error('Error:', err);
       }
     });
@@ -318,8 +357,8 @@ export class PanelCompradorComponent implements OnInit {
   private resetFormulario(): void {
     this.ordenForm.reset({
       proveedor: '',
-      fechaSolicitud: new Date().toISOString().split('T')[0],
-      fechaRequerida: new Date().toISOString().split('T')[0],
+      fechaSolicitud: fechaLocalISO(),
+      fechaRequerida: fechaLocalISO(),
       observaciones: ''
     });
     this.partidasMaterial.clear();
@@ -360,7 +399,7 @@ export class PanelCompradorComponent implements OnInit {
   }
 
   private toDateInput(fecha: Date | string | undefined): string {
-    if (!fecha) return new Date().toISOString().split('T')[0];
+    if (!fecha) return fechaLocalISO();
     if (typeof fecha === 'string') return fecha.split('T')[0];
     return fecha.toISOString().split('T')[0];
   }

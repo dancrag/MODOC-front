@@ -34,37 +34,67 @@
         <div class="form-row">
           <div class="form-group">
             <label>Proveedor *</label>
+            @let errProveedor = errorCampo(ordenForm.get('proveedor'));
             <input
               type="text"
               formControlName="proveedor"
               placeholder="Nombre del proveedor"
               class="input"
               maxlength="150"
+              [class.input-invalid]="errProveedor"
+              [attr.aria-invalid]="errProveedor ? 'true' : null"
+              [attr.aria-describedby]="errProveedor ? 'proveedor-error' : null"
             />
+            @if (errProveedor) {
+              <div class="field-error" id="proveedor-error" role="alert">{{ errProveedor }}</div>
+            }
           </div>
         </div>
 
         <div class="form-row">
           <div class="form-group">
             <label>Fecha de Solicitud *</label>
-            <input type="date" formControlName="fechaSolicitud" class="input" />
+            @let errFechaSolicitud = errorCampo(ordenForm.get('fechaSolicitud'));
+            <input type="date" formControlName="fechaSolicitud" class="input"
+              [class.input-invalid]="errFechaSolicitud"
+              [attr.aria-invalid]="errFechaSolicitud ? 'true' : null"
+              [attr.aria-describedby]="errFechaSolicitud ? 'fechaSolicitud-error' : null"
+            />
+            @if (errFechaSolicitud) {
+              <div class="field-error" id="fechaSolicitud-error" role="alert">{{ errFechaSolicitud }}</div>
+            }
           </div>
 
           <div class="form-group">
             <label>Fecha Requerida *</label>
-            <input type="date" formControlName="fechaRequerida" class="input" />
+            @let errFechaRequerida = errorFechaRequerida();
+            <input type="date" formControlName="fechaRequerida" class="input"
+              [class.input-invalid]="errFechaRequerida"
+              [attr.aria-invalid]="errFechaRequerida ? 'true' : null"
+              [attr.aria-describedby]="errFechaRequerida ? 'fechaRequerida-error' : null"
+            />
+            @if (errFechaRequerida) {
+              <div class="field-error" id="fechaRequerida-error" role="alert">{{ errFechaRequerida }}</div>
+            }
           </div>
         </div>
 
         <div class="form-group">
           <label>Observaciones</label>
+          @let errObservaciones = errorCampo(ordenForm.get('observaciones'));
           <textarea
             formControlName="observaciones"
             placeholder="Notas adicionales..."
             class="input textarea"
             maxlength="500"
             rows="3"
+            [class.input-invalid]="errObservaciones"
+            [attr.aria-invalid]="errObservaciones ? 'true' : null"
+            [attr.aria-describedby]="errObservaciones ? 'observaciones-error' : null"
           ></textarea>
+          @if (errObservaciones) {
+            <div class="field-error" id="observaciones-error" role="alert">{{ errObservaciones }}</div>
+          }
         </div>
 
         <!-- TIPO DE ORDEN CALCULADO -->
@@ -107,23 +137,37 @@
               <div class="form-row">
                 <div class="form-group">
                   <label>Descripción *</label>
+                  @let errDescripcion = errorCampo(getPartidaMaterialAsFormGroup(i).get('descripcion'));
                   <input
                     type="text"
                     formControlName="descripcion"
                     placeholder="Material a comprar"
                     class="input"
                     maxlength="200"
+                    [class.input-invalid]="errDescripcion"
+                    [attr.aria-invalid]="errDescripcion ? 'true' : null"
+                    [attr.aria-describedby]="errDescripcion ? 'material-' + i + '-descripcion-error' : null"
                   />
+                  @if (errDescripcion) {
+                    <div class="field-error" [id]="'material-' + i + '-descripcion-error'" role="alert">{{ errDescripcion }}</div>
+                  }
                 </div>
 
                 <div class="form-group">
                   <label>Cantidad *</label>
+                  @let errCantidad = errorCampo(getPartidaMaterialAsFormGroup(i).get('cantidad'));
                   <input
                     type="text"
                     formControlName="cantidad"
                     placeholder="0.000"
                     class="input"
+                    [class.input-invalid]="errCantidad"
+                    [attr.aria-invalid]="errCantidad ? 'true' : null"
+                    [attr.aria-describedby]="errCantidad ? 'material-' + i + '-cantidad-error' : null"
                   />
+                  @if (errCantidad) {
+                    <div class="field-error" [id]="'material-' + i + '-cantidad-error'" role="alert">{{ errCantidad }}</div>
+                  }
                 </div>
 
                 <div class="form-group">
@@ -139,12 +183,19 @@
 
                 <div class="form-group">
                   <label>Precio Unitario *</label>
+                  @let errPrecioUnitario = errorCampo(getPartidaMaterialAsFormGroup(i).get('precioUnitario'));
                   <input
                     type="text"
                     formControlName="precioUnitario"
                     placeholder="0.00"
                     class="input"
+                    [class.input-invalid]="errPrecioUnitario"
+                    [attr.aria-invalid]="errPrecioUnitario ? 'true' : null"
+                    [attr.aria-describedby]="errPrecioUnitario ? 'material-' + i + '-precioUnitario-error' : null"
                   />
+                  @if (errPrecioUnitario) {
+                    <div class="field-error" [id]="'material-' + i + '-precioUnitario-error'" role="alert">{{ errPrecioUnitario }}</div>
+                  }
                 </div>
               </div>
               <div class="importe-partida">Importe: ${{ importeMaterial(i) | number: '1.2-2' }}</div>
@@ -185,50 +236,82 @@
               <div class="form-row">
                 <div class="form-group">
                   <label>Actividad *</label>
+                  @let errActividad = errorCampo(getPartidaHorasAsFormGroup(i).get('actividad'));
                   <input
                     type="text"
                     formControlName="actividad"
                     placeholder="Descripción del servicio"
                     class="input"
                     maxlength="200"
+                    [class.input-invalid]="errActividad"
+                    [attr.aria-invalid]="errActividad ? 'true' : null"
+                    [attr.aria-describedby]="errActividad ? 'horas-' + i + '-actividad-error' : null"
                   />
+                  @if (errActividad) {
+                    <div class="field-error" [id]="'horas-' + i + '-actividad-error'" role="alert">{{ errActividad }}</div>
+                  }
                 </div>
 
                 <div class="form-group">
                   <label>Persona/Contratista *</label>
+                  @let errPersona = errorCampo(getPartidaHorasAsFormGroup(i).get('persona'));
                   <input
                     type="text"
                     formControlName="persona"
                     placeholder="Nombre"
                     class="input"
                     maxlength="100"
+                    [class.input-invalid]="errPersona"
+                    [attr.aria-invalid]="errPersona ? 'true' : null"
+                    [attr.aria-describedby]="errPersona ? 'horas-' + i + '-persona-error' : null"
                   />
+                  @if (errPersona) {
+                    <div class="field-error" [id]="'horas-' + i + '-persona-error'" role="alert">{{ errPersona }}</div>
+                  }
                 </div>
 
                 <div class="form-group">
                   <label>Horas *</label>
+                  @let errHoras = errorCampo(getPartidaHorasAsFormGroup(i).get('horas'));
                   <input
                     type="text"
                     formControlName="horas"
                     placeholder="0.00"
                     class="input"
+                    [class.input-invalid]="errHoras"
+                    [attr.aria-invalid]="errHoras ? 'true' : null"
+                    [attr.aria-describedby]="errHoras ? 'horas-' + i + '-horas-error' : null"
                   />
+                  @if (errHoras) {
+                    <div class="field-error" [id]="'horas-' + i + '-horas-error'" role="alert">{{ errHoras }}</div>
+                  }
                 </div>
 
                 <div class="form-group">
                   <label>Tarifa por Hora *</label>
+                  @let errTarifaHora = errorCampo(getPartidaHorasAsFormGroup(i).get('tarifaHora'));
                   <input
                     type="text"
                     formControlName="tarifaHora"
                     placeholder="0.00"
                     class="input"
+                    [class.input-invalid]="errTarifaHora"
+                    [attr.aria-invalid]="errTarifaHora ? 'true' : null"
+                    [attr.aria-describedby]="errTarifaHora ? 'horas-' + i + '-tarifaHora-error' : null"
                   />
+                  @if (errTarifaHora) {
+                    <div class="field-error" [id]="'horas-' + i + '-tarifaHora-error'" role="alert">{{ errTarifaHora }}</div>
+                  }
                 </div>
               </div>
               <div class="importe-partida">Importe: ${{ importeHoras(i) | number: '1.2-2' }}</div>
             </div>
           </div>
         </div>
+
+        @if (mostrarErrorPartidas) {
+          <div class="field-error partidas-error" role="alert">{{ mensajeSinPartidas }}</div>
+        }
 
         <!-- TOTALES -->
         <div class="totales-form">

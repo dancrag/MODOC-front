@@ -135,6 +135,23 @@
   resize: vertical;
 }
 
+.input.input-invalid,
+.input.input-invalid:focus {
+  border-color: #c62828;
+  box-shadow: 0 0 0 3px rgba(198, 40, 40, 0.12);
+}
+
+.field-error {
+  margin-top: 6px;
+  color: #c62828;
+  font-size: 13px;
+}
+
+.partidas-error {
+  margin: -10px 0 20px 0;
+  font-weight: 600;
+}
+
 .partidas-section {
   margin: 30px 0;
   padding: 20px;
