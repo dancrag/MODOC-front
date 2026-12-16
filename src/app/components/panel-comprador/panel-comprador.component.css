@@ -358,6 +358,107 @@
   font-size: 16px;
 }
 
+.orden-status.status-rechazada {
+  background: #ffebee;
+  color: #c62828;
+}
+
+.orden-rechazada {
+  border-left: 4px solid #c62828;
+}
+
+.rechazadas-section {
+  margin-top: 50px;
+  padding-top: 30px;
+  border-top: 2px solid #ffebee;
+}
+
+.info-banner {
+  background: #fff3e0;
+  border-left: 4px solid #f57c00;
+  padding: 15px;
+  border-radius: 6px;
+  margin-bottom: 20px;
+}
+
+.info-banner p {
+  margin: 0;
+  color: #e65100;
+  font-size: 14px;
+}
+
+.motivo-rechazo {
+  background: #ffebee;
+  border: 1px solid #ffcdd2;
+  border-radius: 6px;
+  padding: 15px;
+  margin: 15px 0;
+  margin-bottom: 15px;
+}
+
+.motivo-label {
+  margin: 0 0 8px 0;
+  color: #c62828;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.motivo-texto {
+  margin: 0;
+  color: #d32f2f;
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+
+.tipo-calculado {
+  background: #e3f2fd;
+  border: 1px solid #bbdefb;
+  border-radius: 6px;
+  padding: 12px 15px;
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.badge {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badge-compra {
+  background: #c8e6c9;
+  color: #2e7d32;
+}
+
+.badge-servicio {
+  background: #bbdefb;
+  color: #1565c0;
+}
+
+.badge-mixta {
+  background: #fff9c4;
+  color: #f57f17;
+}
+
+.orden-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 15px;
+  padding-top: 15px;
+  border-top: 1px solid #eee;
+}
+
+.orden-actions .btn {
+  flex: 1;
+}
+
 @media (max-width: 768px) {
   .header {
     flex-direction: column;

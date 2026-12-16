@@ -50,6 +50,7 @@ export interface Orden {
   subtotal?: number;
   iva?: number;
   total?: number;
+  motivoRechazo?: string;
 }
 
 export interface User {

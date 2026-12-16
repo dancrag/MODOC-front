@@ -19,6 +19,13 @@ export class OrdenService {
   }
 
   /**
+   * Obtiene órdenes filtradas por estatus
+   */
+  getOrdenesByEstatus(estatus: string): Observable<Orden[]> {
+    return this.http.get<Orden[]>(`${this.apiUrl}?estatus=${estatus}`);
+  }
+
+  /**
    * Obtiene una orden por ID
    */
   getOrdenById(id: number): Observable<Orden> {
@@ -36,6 +43,13 @@ export class OrdenService {
    * Actualiza una orden existente
    */
   updateOrden(id: number, orden: Orden): Observable<Orden> {
+    return this.http.put<Orden>(`${this.apiUrl}/${id}`, orden);
+  }
+
+  /**
+   * Actualiza una orden en BORRADOR (PUT /api/ordenes/{id})
+   */
+  actualizarOrden(id: number, orden: Orden): Observable<Orden> {
     return this.http.put<Orden>(`${this.apiUrl}/${id}`, orden);
   }
 

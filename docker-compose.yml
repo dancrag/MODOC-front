@@ -1,0 +1,14 @@
+# Compose del repositorio MODOC-front: solo el frontend (Angular + Nginx).
+# La aplicación llama al backend desde el navegador en http://localhost:8080,
+# así que el backend tiene que estar corriendo y publicado en ese puerto
+# (por ejemplo con "docker compose up backend" en el repositorio MODOC-back).
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "${MODOC_FRONTEND_PORT:-3000}:3000"
+    environment:
+      - NGINX_HOST=localhost
+      - NGINX_PORT=3000
