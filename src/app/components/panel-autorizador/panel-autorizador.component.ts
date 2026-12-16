@@ -5,11 +5,12 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { OrdenService } from '../../services/orden.service';
 import { Orden } from '../../models';
+import { OrdenPartidasComponent } from '../orden-partidas/orden-partidas.component';
 
 @Component({
   selector: 'app-panel-autorizador',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, OrdenPartidasComponent],
   templateUrl: './panel-autorizador.component.html',
   styleUrls: ['./panel-autorizador.component.css']
 })

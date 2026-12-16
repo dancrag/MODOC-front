@@ -155,8 +155,7 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
     }));
   });
 
-  it('S12: las tarjetas del listado muestran partidas con importe y subtotal', async () => {
-    await setup([
+  const ordenesListado = (): any[] => [
       {
         id: 1, folio: 'OC-2025-0001', tipo: 'MIXTA', proveedor: 'ACME', estatus: 'BORRADOR',
         fechaSolicitud: '2025-01-15', fechaRequerida: '2025-01-20',
@@ -171,10 +170,46 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
         partidasHoras: [],
         subtotal: 20, iva: 3.2, total: 23.2
       }
-    ]);
+  ];
+
+  it('S13: tarjetas inician ocultas; tipo, fechas y total siempre visibles', async () => {
+    await setup(ordenesListado());
     render();
     const cards = Array.from(el.querySelectorAll('.orden-card'));
     expect(cards.length).toBe(2);
+    for (const card of cards) {
+      const boton = card.querySelector('button.toggle-detalle');
+      expect(boton?.textContent?.trim()).toBe('Ver detalle ▾');
+      expect(boton?.getAttribute('aria-expanded')).toBe('false');
+      expect(card.querySelectorAll('.partida-linea').length).toBe(0);
+      expect(card.querySelector('.orden-subtotal')).toBeNull();
+    }
+    expect(cards[0].textContent).toContain('MIXTA');
+    expect(cards[0].textContent).toContain('15/01/2025');
+    expect(cards[0].textContent).toContain('20/01/2025');
+    expect(cards[0].textContent).toContain('$372.36');
+  });
+
+  it('S13: cada tarjeta se despliega de forma independiente', async () => {
+    await setup(ordenesListado());
+    render();
+    const cards = Array.from(el.querySelectorAll('.orden-card'));
+    (cards[0].querySelector('button.toggle-detalle') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(cards[0].querySelectorAll('.partida-linea').length).toBe(2);
+    expect(cards[1].querySelectorAll('.partida-linea').length).toBe(0);
+    expect(cards[1].querySelector('button.toggle-detalle')?.textContent?.trim()).toBe('Ver detalle ▾');
+  });
+
+  it('S12: las tarjetas del listado muestran partidas con importe y subtotal (al desplegar)', async () => {
+    await setup(ordenesListado());
+    render();
+    const cards = Array.from(el.querySelectorAll('.orden-card'));
+    expect(cards.length).toBe(2);
+    for (const card of cards) {
+      (card.querySelector('button.toggle-detalle') as HTMLButtonElement).click();
+    }
+    fixture.detectChanges();
 
     const activa = cards[0];
     const lineas = Array.from(activa.querySelectorAll('.orden-partidas .partida-linea')).map(e => e.textContent!.replace(/\s+/g, ' ').trim());

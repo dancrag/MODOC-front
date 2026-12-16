@@ -308,24 +308,7 @@
           </div>
         </div>
 
-        <div class="orden-partidas" *ngIf="partidasMaterialDe(orden).length + partidasHorasDe(orden).length > 0">
-          <div class="partida-linea" *ngFor="let p of partidasMaterialDe(orden)">
-            <span class="partida-desc">{{ p.descripcion }}</span>
-            <span>{{ p.cantidad }} {{ p.unidad }}</span>
-            <span>× ${{ p.precioUnitario | number: '1.2-2' }}</span>
-            <span class="partida-importe">${{ importeListadoMaterial(p) | number: '1.2-2' }}</span>
-          </div>
-          <div class="partida-linea" *ngFor="let p of partidasHorasDe(orden)">
-            <span class="partida-desc">{{ p.actividad }} ({{ p.persona }})</span>
-            <span>{{ p.horas }} h</span>
-            <span>× ${{ p.tarifaHora | number: '1.2-2' }}</span>
-            <span class="partida-importe">${{ importeListadoHoras(p) | number: '1.2-2' }}</span>
-          </div>
-          <div class="orden-subtotal">
-            <span class="label">Subtotal:</span>
-            <span>${{ subtotalListado(orden) | number: '1.2-2' }}</span>
-          </div>
-        </div>
+        <app-orden-partidas [orden]="orden"></app-orden-partidas>
 
         <!-- BOTÓN ENVIAR (solo si está en BORRADOR) -->
         <div class="orden-actions" *ngIf="orden.estatus === 'BORRADOR'">
@@ -384,24 +367,7 @@
           </div>
         </div>
 
-        <div class="orden-partidas" *ngIf="partidasMaterialDe(orden).length + partidasHorasDe(orden).length > 0">
-          <div class="partida-linea" *ngFor="let p of partidasMaterialDe(orden)">
-            <span class="partida-desc">{{ p.descripcion }}</span>
-            <span>{{ p.cantidad }} {{ p.unidad }}</span>
-            <span>× ${{ p.precioUnitario | number: '1.2-2' }}</span>
-            <span class="partida-importe">${{ importeListadoMaterial(p) | number: '1.2-2' }}</span>
-          </div>
-          <div class="partida-linea" *ngFor="let p of partidasHorasDe(orden)">
-            <span class="partida-desc">{{ p.actividad }} ({{ p.persona }})</span>
-            <span>{{ p.horas }} h</span>
-            <span>× ${{ p.tarifaHora | number: '1.2-2' }}</span>
-            <span class="partida-importe">${{ importeListadoHoras(p) | number: '1.2-2' }}</span>
-          </div>
-          <div class="orden-subtotal">
-            <span class="label">Subtotal:</span>
-            <span>${{ subtotalListado(orden) | number: '1.2-2' }}</span>
-          </div>
-        </div>
+        <app-orden-partidas [orden]="orden"></app-orden-partidas>
 
         <div class="motivo-rechazo" *ngIf="orden.motivoRechazo">
           <p class="motivo-label">📋 Motivo del Rechazo:</p>

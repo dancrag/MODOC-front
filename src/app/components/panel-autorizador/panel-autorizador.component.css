@@ -238,7 +238,7 @@
 .orden-header h3 {
   margin: 0;
   color: #333;
-  font-family: monospace;
+  font-family: inherit;
 }
 
 .text-muted {

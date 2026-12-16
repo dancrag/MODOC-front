@@ -4,14 +4,16 @@ import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, FormArray } fr
 import { Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { OrdenService } from '../../services/orden.service';
-import { Orden, TipoOrden, Unidad, EstadusOrden, PartidaMaterial, PartidaHoras } from '../../models';
+import { Orden, TipoOrden, Unidad, EstadusOrden } from '../../models';
+import { calcularImporte, extraerPartidas } from '../../utils/importes';
+import { OrdenPartidasComponent } from '../orden-partidas/orden-partidas.component';
 
 const IVA_TASA = 0.16;
 
 @Component({
   selector: 'app-panel-comprador',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, OrdenPartidasComponent],
   templateUrl: './panel-comprador.component.html',
   styleUrls: ['./panel-comprador.component.css']
 })
@@ -228,7 +230,7 @@ export class PanelCompradorComponent implements OnInit {
     this.partidasMaterial.clear();
     this.partidasHoras.clear();
 
-    const { materiales, horas } = this.extraerPartidas(orden);
+    const { materiales, horas } = extraerPartidas(orden);
     for (const p of materiales) {
       this.addPartidaMaterial();
       this.partidasMaterial.at(this.partidasMaterial.length - 1).patchValue({
@@ -328,25 +330,16 @@ export class PanelCompradorComponent implements OnInit {
     this.cdr.markForCheck();
   }
 
-  /**
-   * Importe de una partida: a × b. Valores vacíos o inválidos cuentan como 0.
-   */
-  private calcularImporte(a: unknown, b: unknown): number {
-    if (a === '' || a == null || b === '' || b == null) return 0;
-    const resultado = Number(a) * Number(b);
-    return Number.isFinite(resultado) ? resultado : 0;
-  }
-
   /** Importe en vivo de la partida de material i (cantidad × precio unitario). */
   importeMaterial(index: number): number {
     const p = this.partidasMaterial.at(index)?.value ?? {};
-    return this.calcularImporte(p.precioUnitario, p.cantidad);
+    return calcularImporte(p.precioUnitario, p.cantidad);
   }
 
   /** Importe en vivo de la partida de horas i (horas × tarifa por hora). */
   importeHoras(index: number): number {
     const p = this.partidasHoras.at(index)?.value ?? {};
-    return this.calcularImporte(p.tarifaHora, p.horas);
+    return calcularImporte(p.tarifaHora, p.horas);
   }
 
   /** Totales del formulario: misma fuente que lo enviado al guardar. */
@@ -364,47 +357,6 @@ export class PanelCompradorComponent implements OnInit {
     }
     const iva = subtotal * IVA_TASA;
     return { subtotal, iva, total: subtotal + iva };
-  }
-
-  /** Partidas de una orden del listado. */
-  partidasMaterialDe(orden: Orden): PartidaMaterial[] {
-    return this.extraerPartidas(orden).materiales;
-  }
-
-  partidasHorasDe(orden: Orden): PartidaHoras[] {
-    return this.extraerPartidas(orden).horas;
-  }
-
-  /** Importe de partida del listado: usa el del backend si existe, si no lo calcula. */
-  importeListadoMaterial(p: PartidaMaterial): number {
-    return p.importe ?? this.calcularImporte(p.precioUnitario, p.cantidad);
-  }
-
-  importeListadoHoras(p: PartidaHoras): number {
-    return p.importe ?? this.calcularImporte(p.tarifaHora, p.horas);
-  }
-
-  /** Subtotal de una orden del listado: el del backend si existe, si no la suma de importes. */
-  subtotalListado(orden: Orden): number {
-    if (orden.subtotal != null) return orden.subtotal;
-    return this.partidasMaterialDe(orden).reduce((s, p) => s + this.importeListadoMaterial(p), 0)
-      + this.partidasHorasDe(orden).reduce((s, p) => s + this.importeListadoHoras(p), 0);
-  }
-
-  /**
-   * Obtiene partidas de material y horas, ya sea de los arreglos separados
-   * (partidasMaterial/partidasHoras) o del arreglo combinado `partidas`.
-   */
-  private extraerPartidas(orden: Orden): { materiales: any[]; horas: any[] } {
-    const o = orden as any;
-    if (Array.isArray(o.partidasMaterial) || Array.isArray(o.partidasHoras)) {
-      return { materiales: o.partidasMaterial ?? [], horas: o.partidasHoras ?? [] };
-    }
-    const partidas: any[] = Array.isArray(o.partidas) ? o.partidas : [];
-    return {
-      materiales: partidas.filter(p => 'descripcion' in p),
-      horas: partidas.filter(p => 'actividad' in p)
-    };
   }
 
   private toDateInput(fecha: Date | string | undefined): string {
