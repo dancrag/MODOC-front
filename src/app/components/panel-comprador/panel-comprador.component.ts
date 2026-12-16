@@ -4,7 +4,7 @@ import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, FormArray } fr
 import { Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { OrdenService } from '../../services/orden.service';
-import { Orden, TipoOrden, Unidad } from '../../models';
+import { Orden, TipoOrden, Unidad, EstadusOrden } from '../../models';
 
 @Component({
   selector: 'app-panel-comprador',
@@ -17,12 +17,14 @@ export class PanelCompradorComponent implements OnInit {
   currentUser: any;
   ordenForm: FormGroup;
   ordenes: Orden[] = [];
+  ordenesRechazadas: Orden[] = [];
   loading = false;
   error = '';
   success = '';
   showForm = false;
+  ordenEnEdicion: Orden | null = null;
 
-  tiposOrden = Object.values(TipoOrden);
+  tipoOrdenCalculado: TipoOrden | null = null;
   unidades = Object.values(Unidad);
 
   constructor(
@@ -33,24 +35,15 @@ export class PanelCompradorComponent implements OnInit {
     private cdr: ChangeDetectorRef
   ) {
     this.ordenForm = this.fb.group({
-      folio: [this.generateFolio(), Validators.required],
-      tipo: ['COMPRA', Validators.required],
       proveedor: ['', [Validators.required, Validators.maxLength(150)]],
       fechaSolicitud: [new Date().toISOString().split('T')[0], Validators.required],
       fechaRequerida: [new Date().toISOString().split('T')[0], Validators.required],
       observaciones: ['', Validators.maxLength(500)],
-      partidas: this.fb.array([])
+      partidasMaterial: this.fb.array([]),
+      partidasHoras: this.fb.array([])
     });
   }
 
-  /**
-   * Genera un folio único en formato OC-YYYY-NNNN
-   */
-  private generateFolio(): string {
-    const year = new Date().getFullYear();
-    const random = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
-    return `OC-${year}-${random}`;
-  }
 
   ngOnInit(): void {
     console.log('🔍 Panel Comprador - Inicializando...');
@@ -67,23 +60,34 @@ export class PanelCompradorComponent implements OnInit {
     this.ordenService.getOrdenes().subscribe({
       next: (ordenes) => {
         console.log('✅ Órdenes cargadas:', ordenes);
-        this.ordenes = ordenes;
-        this.cdr.markForCheck(); // Forzar detección de cambios
+        // Separar por estatus: Activas y Rechazadas
+        this.ordenes = ordenes.filter(o => o.estatus !== 'RECHAZADA');
+        this.ordenesRechazadas = ordenes.filter(o => o.estatus === 'RECHAZADA');
+        this.cdr.markForCheck();
       },
       error: (err) => {
         console.error('❌ Error cargando órdenes:', err);
         this.ordenes = [];
+        this.ordenesRechazadas = [];
         this.cdr.markForCheck();
       }
     });
   }
 
-  get partidas(): FormArray {
-    return this.ordenForm.get('partidas') as FormArray;
+  get partidasMaterial(): FormArray {
+    return this.ordenForm.get('partidasMaterial') as FormArray;
   }
 
-  getPartidaAsFormGroup(index: number): FormGroup {
-    return this.partidas.at(index) as FormGroup;
+  get partidasHoras(): FormArray {
+    return this.ordenForm.get('partidasHoras') as FormArray;
+  }
+
+  getPartidaMaterialAsFormGroup(index: number): FormGroup {
+    return this.partidasMaterial.at(index) as FormGroup;
+  }
+
+  getPartidaHorasAsFormGroup(index: number): FormGroup {
+    return this.partidasHoras.at(index) as FormGroup;
   }
 
   addPartidaMaterial(): void {
@@ -93,21 +97,71 @@ export class PanelCompradorComponent implements OnInit {
       unidad: ['PZA', Validators.required],
       precioUnitario: ['', [Validators.required, Validators.pattern(/^\d+(\.\d{1,2})?$/)]]
     });
-    this.partidas.push(partida);
+    this.partidasMaterial.push(partida);
+    this.calcularTipoOrden();
   }
 
-  removePartida(index: number): void {
-    this.partidas.removeAt(index);
+  addPartidaHoras(): void {
+    const partida = this.fb.group({
+      actividad: ['', [Validators.required, Validators.maxLength(200)]],
+      persona: ['', [Validators.required, Validators.maxLength(100)]],
+      horas: ['', [Validators.required, Validators.pattern(/^\d+(\.\d{1,2})?$/)]],
+      tarifaHora: ['', [Validators.required, Validators.pattern(/^\d+(\.\d{1,2})?$/)]]
+    });
+    this.partidasHoras.push(partida);
+    this.calcularTipoOrden();
+  }
+
+  removePartidaMaterial(index: number): void {
+    this.partidasMaterial.removeAt(index);
+    this.calcularTipoOrden();
+  }
+
+  removePartidaHoras(index: number): void {
+    this.partidasHoras.removeAt(index);
+    this.calcularTipoOrden();
+  }
+
+  /**
+   * Calcula el tipo de orden basado en las partidas:
+   * - Solo material → COMPRA
+   * - Solo horas → SERVICIO
+   * - Ambas → MIXTA
+   */
+  calcularTipoOrden(): void {
+    const tieneMaterial = this.partidasMaterial.length > 0;
+    const tieneHoras = this.partidasHoras.length > 0;
+
+    if (tieneMaterial && tieneHoras) {
+      this.tipoOrdenCalculado = TipoOrden.MIXTA;
+    } else if (tieneHoras) {
+      this.tipoOrdenCalculado = TipoOrden.SERVICIO;
+    } else if (tieneMaterial) {
+      this.tipoOrdenCalculado = TipoOrden.COMPRA;
+    } else {
+      this.tipoOrdenCalculado = null;
+    }
   }
 
   onCreateOrden(): void {
+    if (this.ordenEnEdicion) {
+      this.onGuardarEdicion();
+      return;
+    }
+
     if (this.ordenForm.invalid) {
       this.error = 'Por favor completa todos los campos requeridos';
       return;
     }
 
-    if (this.partidas.length === 0) {
-      this.error = 'Debe agregar al menos una partida';
+    const totalPartidas = this.partidasMaterial.length + this.partidasHoras.length;
+    if (totalPartidas === 0) {
+      this.error = 'Debe agregar al menos una partida (material u horas)';
+      return;
+    }
+
+    if (!this.tipoOrdenCalculado) {
+      this.error = 'No se pudo determinar el tipo de orden';
       return;
     }
 
@@ -117,17 +171,24 @@ export class PanelCompradorComponent implements OnInit {
 
     // Calcular subtotal, iva y total
     let subtotal = 0;
-    for (const partida of this.partidas.value) {
+    for (const partida of this.partidasMaterial.value) {
       if (partida.precioUnitario && partida.cantidad) {
         subtotal += parseFloat(partida.precioUnitario) * parseFloat(partida.cantidad);
+      }
+    }
+    for (const partida of this.partidasHoras.value) {
+      if (partida.tarifaHora && partida.horas) {
+        subtotal += parseFloat(partida.tarifaHora) * parseFloat(partida.horas);
       }
     }
     const iva = subtotal * 0.16; // 16% IVA
     const total = subtotal + iva;
 
+    const formData = { ...this.ordenForm.value };
+    
     const ordenData = {
-      ...this.ordenForm.value,
-      partidas: this.partidas.value,
+      ...formData,
+      tipo: this.tipoOrdenCalculado,
       estatus: 'BORRADOR',
       subtotal: subtotal,
       iva: iva,
@@ -136,14 +197,16 @@ export class PanelCompradorComponent implements OnInit {
 
     this.ordenService.createOrden(ordenData).subscribe({
       next: (orden) => {
-        this.success = `✓ Orden creada exitosamente. Folio: ${orden.folio}`;
+        this.success = `✓ Orden creada exitosamente. Folio: ${orden.folio}. Tipo: ${orden.tipo}`;
         this.ordenForm.reset({
-          folio: this.generateFolio(),
-          tipo: 'COMPRA',
+          proveedor: '',
           fechaSolicitud: new Date().toISOString().split('T')[0],
-          fechaRequerida: new Date().toISOString().split('T')[0]
+          fechaRequerida: new Date().toISOString().split('T')[0],
+          observaciones: ''
         });
-        this.partidas.clear();
+        this.partidasMaterial.clear();
+        this.partidasHoras.clear();
+        this.tipoOrdenCalculado = null;
         this.showForm = false;
         this.loading = false;
         this.loadOrdenes();
@@ -151,6 +214,218 @@ export class PanelCompradorComponent implements OnInit {
       error: (err) => {
         this.loading = false;
         this.error = 'Error al crear la orden. Intenta de nuevo.';
+        console.error('Error:', err);
+      }
+    });
+  }
+
+  /**
+   * Carga una orden BORRADOR en el formulario para editarla
+   */
+  onEditar(orden: Orden): void {
+    if (!orden.id || orden.estatus !== EstadusOrden.BORRADOR) return;
+
+    this.error = '';
+    this.success = '';
+    this.ordenEnEdicion = orden;
+
+    this.ordenForm.reset({
+      proveedor: orden.proveedor ?? '',
+      fechaSolicitud: this.toDateInput(orden.fechaSolicitud),
+      fechaRequerida: this.toDateInput(orden.fechaRequerida),
+      observaciones: orden.observaciones ?? ''
+    });
+    this.partidasMaterial.clear();
+    this.partidasHoras.clear();
+
+    const { materiales, horas } = this.extraerPartidas(orden);
+    for (const p of materiales) {
+      this.addPartidaMaterial();
+      this.partidasMaterial.at(this.partidasMaterial.length - 1).patchValue({
+        descripcion: p.descripcion ?? '',
+        cantidad: p.cantidad != null ? String(p.cantidad) : '',
+        unidad: p.unidad ?? 'PZA',
+        precioUnitario: p.precioUnitario != null ? String(p.precioUnitario) : ''
+      });
+    }
+    for (const p of horas) {
+      this.addPartidaHoras();
+      this.partidasHoras.at(this.partidasHoras.length - 1).patchValue({
+        actividad: p.actividad ?? '',
+        persona: p.persona ?? '',
+        horas: p.horas != null ? String(p.horas) : '',
+        tarifaHora: p.tarifaHora != null ? String(p.tarifaHora) : ''
+      });
+    }
+    this.calcularTipoOrden();
+    this.showForm = true;
+    this.cdr.markForCheck();
+  }
+
+  /**
+   * Valida y guarda los cambios de la orden en edición (PUT)
+   */
+  onGuardarEdicion(): void {
+    const orden = this.ordenEnEdicion;
+    if (!orden || !orden.id) return;
+
+    if (this.ordenForm.invalid) {
+      this.error = 'Por favor completa todos los campos requeridos';
+      return;
+    }
+
+    const totalPartidas = this.partidasMaterial.length + this.partidasHoras.length;
+    if (totalPartidas === 0) {
+      this.error = 'Debe agregar al menos una partida (material u horas)';
+      return;
+    }
+
+    if (!this.tipoOrdenCalculado) {
+      this.error = 'No se pudo determinar el tipo de orden';
+      return;
+    }
+
+    this.loading = true;
+    this.error = '';
+    this.success = '';
+
+    const { subtotal, iva, total } = this.calcularTotales();
+    const ordenData = {
+      ...orden,
+      ...this.ordenForm.value,
+      tipo: this.tipoOrdenCalculado,
+      estatus: EstadusOrden.BORRADOR,
+      subtotal,
+      iva,
+      total
+    };
+
+    this.ordenService.actualizarOrden(orden.id, ordenData).subscribe({
+      next: (actualizada) => {
+        this.success = `✓ Orden ${actualizada?.folio ?? orden.folio} actualizada exitosamente.`;
+        this.loading = false;
+        this.resetFormulario();
+        this.loadOrdenes();
+      },
+      error: (err) => {
+        this.loading = false;
+        this.error = 'Error al actualizar la orden. Intenta de nuevo.';
+        console.error('Error:', err);
+      }
+    });
+  }
+
+  /**
+   * Cancela la edición: limpia formulario y estado
+   */
+  onCancelarEdicion(): void {
+    this.error = '';
+    this.resetFormulario();
+  }
+
+  private resetFormulario(): void {
+    this.ordenForm.reset({
+      proveedor: '',
+      fechaSolicitud: new Date().toISOString().split('T')[0],
+      fechaRequerida: new Date().toISOString().split('T')[0],
+      observaciones: ''
+    });
+    this.partidasMaterial.clear();
+    this.partidasHoras.clear();
+    this.tipoOrdenCalculado = null;
+    this.ordenEnEdicion = null;
+    this.showForm = false;
+    this.cdr.markForCheck();
+  }
+
+  private calcularTotales(): { subtotal: number; iva: number; total: number } {
+    let subtotal = 0;
+    for (const partida of this.partidasMaterial.value) {
+      if (partida.precioUnitario && partida.cantidad) {
+        subtotal += parseFloat(partida.precioUnitario) * parseFloat(partida.cantidad);
+      }
+    }
+    for (const partida of this.partidasHoras.value) {
+      if (partida.tarifaHora && partida.horas) {
+        subtotal += parseFloat(partida.tarifaHora) * parseFloat(partida.horas);
+      }
+    }
+    const iva = subtotal * 0.16;
+    return { subtotal, iva, total: subtotal + iva };
+  }
+
+  /**
+   * Obtiene partidas de material y horas, ya sea de los arreglos separados
+   * (partidasMaterial/partidasHoras) o del arreglo combinado `partidas`.
+   */
+  private extraerPartidas(orden: Orden): { materiales: any[]; horas: any[] } {
+    const o = orden as any;
+    if (Array.isArray(o.partidasMaterial) || Array.isArray(o.partidasHoras)) {
+      return { materiales: o.partidasMaterial ?? [], horas: o.partidasHoras ?? [] };
+    }
+    const partidas: any[] = Array.isArray(o.partidas) ? o.partidas : [];
+    return {
+      materiales: partidas.filter(p => 'descripcion' in p),
+      horas: partidas.filter(p => 'actividad' in p)
+    };
+  }
+
+  private toDateInput(fecha: Date | string | undefined): string {
+    if (!fecha) return new Date().toISOString().split('T')[0];
+    if (typeof fecha === 'string') return fecha.split('T')[0];
+    return fecha.toISOString().split('T')[0];
+  }
+
+  /**
+   * Envía una orden: BORRADOR → ENVIADA
+   */
+  onEnviar(orden: Orden): void {
+    if (!orden.id) return;
+
+    this.loading = true;
+    this.error = '';
+    this.success = '';
+
+    this.ordenService.enviarOrden(orden.id).subscribe({
+      next: () => {
+        this.success = `✓ Orden ${orden.folio} enviada a autorización.`;
+        this.loading = false;
+        setTimeout(() => {
+          this.loadOrdenes();
+        }, 1000);
+      },
+      error: (err) => {
+        this.loading = false;
+        this.error = 'Error al enviar la orden. Intenta de nuevo.';
+        console.error('Error:', err);
+      }
+    });
+  }
+
+  /**
+   * Corrige una orden rechazada: RECHAZADA → BORRADOR
+   */
+  onCorregir(orden: Orden): void {
+    if (!orden.id) return;
+
+    this.loading = true;
+    this.error = '';
+    this.success = '';
+
+    // Crear copia con estatus BORRADOR
+    const ordenCorregida = { ...orden, estatus: EstadusOrden.BORRADOR, motivoRechazo: undefined };
+
+    this.ordenService.corregirOrden(orden.id, ordenCorregida).subscribe({
+      next: () => {
+        this.success = `✓ Orden ${orden.folio} volvió a BORRADOR. Puedes editarla nuevamente.`;
+        this.loading = false;
+        setTimeout(() => {
+          this.loadOrdenes();
+        }, 1000);
+      },
+      error: (err) => {
+        this.loading = false;
+        this.error = 'Error al corregir la orden. Intenta de nuevo.';
         console.error('Error:', err);
       }
     });

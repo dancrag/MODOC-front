@@ -18,7 +18,7 @@
     <!-- BOTÓN CREAR ORDEN -->
     <div class="actions">
       <button
-        (click)="showForm = !showForm"
+        (click)="ordenEnEdicion ? onCancelarEdicion() : (showForm = !showForm)"
         class="btn btn-primary"
         [class.active]="showForm"
       >
@@ -28,19 +28,10 @@
 
     <!-- FORMULARIO CREAR ORDEN -->
     <div *ngIf="showForm" class="form-section">
-      <h2>Nueva Orden de Compra</h2>
+      <h2>{{ ordenEnEdicion ? 'Editar Orden' : 'Nueva Orden' }}</h2>
       <form [formGroup]="ordenForm" (ngSubmit)="onCreateOrden()" class="form">
         <!-- DATOS BÁSICOS -->
         <div class="form-row">
-          <div class="form-group">
-            <label>Tipo de Orden *</label>
-            <select formControlName="tipo" class="input">
-              <option value="COMPRA">Compra (Material)</option>
-              <option value="SERVICIO">Servicio (Horas)</option>
-              <option value="MIXTA">Mixta (Ambas)</option>
-            </select>
-          </div>
-
           <div class="form-group">
             <label>Proveedor *</label>
             <input
@@ -76,36 +67,43 @@
           ></textarea>
         </div>
 
-        <!-- PARTIDAS -->
+        <!-- TIPO DE ORDEN CALCULADO -->
+        <div class="tipo-calculado" *ngIf="tipoOrdenCalculado">
+          <span class="badge" [ngClass]="'badge-' + tipoOrdenCalculado.toLowerCase()">
+            📋 Tipo: {{ tipoOrdenCalculado }}
+          </span>
+        </div>
+
+        <!-- PARTIDAS DE MATERIAL -->
         <div class="partidas-section">
           <div class="partidas-header">
-            <h3>Partidas</h3>
+            <h3>Partidas de Material</h3>
             <button
               type="button"
               (click)="addPartidaMaterial()"
               class="btn btn-small btn-secondary"
             >
-              ✚ Agregar Partida
+              ✚ Agregar Material
             </button>
           </div>
 
-          <div *ngIf="partidas.length === 0" class="empty-state">
-            <p>No hay partidas agregadas. Haz clic en "Agregar Partida".</p>
+          <div *ngIf="partidasMaterial.length === 0" class="empty-state">
+            <p>Sin partidas de material</p>
           </div>
 
-          <div *ngFor="let partida of partidas.controls; let i = index" class="partida-card">
+          <div *ngFor="let partida of partidasMaterial.controls; let i = index" class="partida-card">
             <div class="partida-header">
-              <h4>Partida {{ i + 1 }}</h4>
+              <h4>Material {{ i + 1 }}</h4>
               <button
                 type="button"
-                (click)="removePartida(i)"
+                (click)="removePartidaMaterial(i)"
                 class="btn btn-small btn-danger"
               >
                 ✕ Eliminar
               </button>
             </div>
 
-            <div [formGroup]="getPartidaAsFormGroup(i)">
+            <div [formGroup]="getPartidaMaterialAsFormGroup(i)">
               <div class="form-row">
                 <div class="form-group">
                   <label>Descripción *</label>
@@ -153,14 +151,102 @@
           </div>
         </div>
 
+        <!-- PARTIDAS DE HORAS -->
+        <div class="partidas-section">
+          <div class="partidas-header">
+            <h3>Partidas de Horas/Servicios</h3>
+            <button
+              type="button"
+              (click)="addPartidaHoras()"
+              class="btn btn-small btn-secondary"
+            >
+              ✚ Agregar Servicio
+            </button>
+          </div>
+
+          <div *ngIf="partidasHoras.length === 0" class="empty-state">
+            <p>Sin partidas de horas</p>
+          </div>
+
+          <div *ngFor="let partida of partidasHoras.controls; let i = index" class="partida-card">
+            <div class="partida-header">
+              <h4>Servicio {{ i + 1 }}</h4>
+              <button
+                type="button"
+                (click)="removePartidaHoras(i)"
+                class="btn btn-small btn-danger"
+              >
+                ✕ Eliminar
+              </button>
+            </div>
+
+            <div [formGroup]="getPartidaHorasAsFormGroup(i)">
+              <div class="form-row">
+                <div class="form-group">
+                  <label>Actividad *</label>
+                  <input
+                    type="text"
+                    formControlName="actividad"
+                    placeholder="Descripción del servicio"
+                    class="input"
+                    maxlength="200"
+                  />
+                </div>
+
+                <div class="form-group">
+                  <label>Persona/Contratista *</label>
+                  <input
+                    type="text"
+                    formControlName="persona"
+                    placeholder="Nombre"
+                    class="input"
+                    maxlength="100"
+                  />
+                </div>
+
+                <div class="form-group">
+                  <label>Horas *</label>
+                  <input
+                    type="text"
+                    formControlName="horas"
+                    placeholder="0.00"
+                    class="input"
+                  />
+                </div>
+
+                <div class="form-group">
+                  <label>Tarifa por Hora *</label>
+                  <input
+                    type="text"
+                    formControlName="tarifaHora"
+                    placeholder="0.00"
+                    class="input"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- BOTONES -->
         <div class="form-actions">
           <button
             type="submit"
-            [disabled]="ordenForm.invalid || loading"
+            [disabled]="ordenForm.invalid || loading || !tipoOrdenCalculado"
             class="btn btn-primary btn-large"
           >
-            {{ loading ? 'Creando...' : '✓ Crear Orden' }}
+            {{ ordenEnEdicion
+                ? (loading ? 'Guardando...' : '✓ Guardar Cambios')
+                : (loading ? 'Creando...' : '✓ Crear Orden') }}
+          </button>
+          <button
+            *ngIf="ordenEnEdicion"
+            type="button"
+            (click)="onCancelarEdicion()"
+            [disabled]="loading"
+            class="btn btn-secondary btn-large"
+          >
+            ✕ Cancelar Edición
           </button>
         </div>
       </form>
@@ -202,6 +288,78 @@
             <span class="label">Total:</span>
             <span class="amount">${{ orden.total | number: '1.2-2' }}</span>
           </div>
+        </div>
+
+        <!-- BOTÓN ENVIAR (solo si está en BORRADOR) -->
+        <div class="orden-actions" *ngIf="orden.estatus === 'BORRADOR'">
+          <button
+            (click)="onEditar(orden)"
+            [disabled]="loading"
+            class="btn btn-secondary"
+          >
+            ✎ Editar
+          </button>
+          <button
+            (click)="onEnviar(orden)"
+            [disabled]="loading"
+            class="btn btn-primary"
+          >
+            ✈ Enviar a Autorización
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ÓRDENES RECHAZADAS -->
+    <div class="ordenes-section rechazadas-section" *ngIf="ordenesRechazadas.length > 0">
+      <h2>Órdenes Rechazadas</h2>
+      <div class="info-banner">
+        <p>Las órdenes que fueron rechazadas aparecen aquí. Puedes corregirlas y enviarlas nuevamente.</p>
+      </div>
+
+      <div *ngFor="let orden of ordenesRechazadas" class="orden-card orden-rechazada">
+        <div class="orden-header">
+          <div>
+            <h3>{{ orden.folio }}</h3>
+            <p class="text-muted">{{ orden.proveedor }}</p>
+          </div>
+          <div class="orden-status status-rechazada">
+            {{ orden.estatus }}
+          </div>
+        </div>
+
+        <div class="orden-details">
+          <div class="detail">
+            <span class="label">Tipo:</span>
+            <span>{{ orden.tipo }}</span>
+          </div>
+          <div class="detail">
+            <span class="label">Solicitud:</span>
+            <span>{{ orden.fechaSolicitud | date: 'dd/MM/yyyy' }}</span>
+          </div>
+          <div class="detail">
+            <span class="label">Requerida:</span>
+            <span>{{ orden.fechaRequerida | date: 'dd/MM/yyyy' }}</span>
+          </div>
+          <div class="detail">
+            <span class="label">Total:</span>
+            <span class="amount">${{ orden.total | number: '1.2-2' }}</span>
+          </div>
+        </div>
+
+        <div class="motivo-rechazo" *ngIf="orden.motivoRechazo">
+          <p class="motivo-label">📋 Motivo del Rechazo:</p>
+          <p class="motivo-texto">{{ orden.motivoRechazo }}</p>
+        </div>
+
+        <div class="orden-actions">
+          <button
+            (click)="onCorregir(orden)"
+            [disabled]="loading"
+            class="btn btn-primary"
+          >
+            ✎ Corregir y Enviar
+          </button>
         </div>
       </div>
     </div>
