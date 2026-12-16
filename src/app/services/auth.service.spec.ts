@@ -60,6 +60,23 @@ describe('AuthService', () => {
     expect(service.getCurrentUser()).toBeNull();
   });
 
+  it('register marks the error with etapa "login" when the user was created but login failed', () => {
+    let error: any = null;
+    service.register('nuevo', 'nuevo@modoc.com', 'secreto1', 'COMPRADOR').subscribe({
+      error: (e) => (error = e)
+    });
+
+    http.expectOne('http://localhost:8080/auth/register')
+      .flush({ id: 3, usuario: 'nuevo' }, { status: 201, statusText: 'Created' });
+    http.expectOne('http://localhost:8080/auth/login')
+      .flush(null, { status: 401, statusText: 'Unauthorized' });
+
+    expect(error?.etapa).toBe('login');
+    expect(error?.cause?.status).toBe(401);
+    expect(localStorage.getItem('auth_token')).toBeNull();
+    expect(service.getCurrentUser()).toBeNull();
+  });
+
   it('login keeps its previous behavior: stores token and user from the backend', () => {
     service.login('danielcruz', 'password123', '').subscribe();
     http.expectOne('http://localhost:8080/auth/login')

@@ -91,6 +91,14 @@ export class LoginComponent {
         },
         error: (err) => {
           this.loading = false;
+          if (err?.etapa === 'login') {
+            // El usuario ya quedó registrado; solo falló el inicio de sesión automático
+            this.error = '';
+            this.success = 'Registro exitoso. Inicia sesión';
+            this.isLoginMode = true;
+            this.loginForm.patchValue({ usuario });
+            return;
+          }
           this.error = err?.status === 409
             ? 'El usuario ya existe. Elige otro nombre de usuario.'
             : 'Error en el registro. Intenta de nuevo.';
