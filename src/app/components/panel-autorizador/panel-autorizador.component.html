@@ -1,0 +1,12 @@
+<div class="panel-container">
+  <h1>Panel del Autorizador</h1>
+  <p>Bienvenido {{ currentUser?.nombre }}</p>
+  <button (click)="onLogout()">Cerrar Sesión</button>
+
+  <section class="orders-section">
+    <h2>Órdenes Pendientes de Aprobación</h2>
+    <div class="orders-list">
+      <p>Las órdenes pendientes aparecerán aquí</p>
+    </div>
+  </section>
+</div>

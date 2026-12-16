@@ -1,0 +1,23 @@
+.panel-container {
+  max-width: 800px;
+  margin: 20px auto;
+  padding: 20px;
+}
+
+.orders-section {
+  margin-top: 30px;
+  padding: 20px;
+  border: 1px solid #ddd;
+}
+
+button {
+  padding: 10px 20px;
+  background: #dc3545;
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+
+button:hover {
+  opacity: 0.9;
+}
