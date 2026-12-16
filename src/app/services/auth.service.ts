@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable } from 'rxjs';
-import { tap, map } from 'rxjs/operators';
+import { map, switchMap } from 'rxjs/operators';
 import { User } from '../models';
 
 interface LoginResponse {
@@ -62,6 +62,16 @@ export class AuthService {
         this.currentUserSubject.next(user);
         return user;
       })
+    );
+  }
+
+  /**
+   * Registers the user in the backend (persisted in the database),
+   * then logs in to obtain a real JWT.
+   */
+  register(usuario: string, email: string, password: string, rol: string): Observable<User> {
+    return this.http.post(`${this.apiUrl}/register`, { usuario, email, password, rol }).pipe(
+      switchMap(() => this.login(usuario, password, rol))
     );
   }
 

@@ -80,27 +80,20 @@ export class LoginComponent {
       this.error = '';
       const { usuario, email, password, rol } = this.registerForm.value;
 
-      // Simulamos registro almacenando directamente en localStorage
-      const user = {
-        id: Math.random().toString(),
-        nombre: usuario,
-        email: email,
-        roles: [rol]
-      };
-
-      localStorage.setItem('auth_user', JSON.stringify(user));
-      localStorage.setItem('auth_token', `fake-jwt-${Date.now()}`);
-
-      this.authService.login(usuario, password, rol).subscribe({
-        next: () => {
+      // El usuario se guarda en la base de datos del backend y luego inicia sesión
+      this.authService.register(usuario, email, password, rol).subscribe({
+        next: (user) => {
           this.success = `¡Registro exitoso! Bienvenido ${usuario}`;
           setTimeout(() => {
-            this.router.navigate(['/panel-comprador']);
+            const destino = user.roles[0] === 'AUTORIZADOR' ? '/panel-autorizador' : '/panel-comprador';
+            this.router.navigate([destino]);
           }, 1000);
         },
-        error: () => {
+        error: (err) => {
           this.loading = false;
-          this.error = 'Error en el registro. Intenta de nuevo.';
+          this.error = err?.status === 409
+            ? 'El usuario ya existe. Elige otro nombre de usuario.'
+            : 'Error en el registro. Intenta de nuevo.';
         }
       });
     }
