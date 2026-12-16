@@ -3,11 +3,11 @@
     <h1>MODOC</h1>
     <h2>Módulo de Órdenes de Compra</h2>
 
-    <div *ngIf="error" class="alert alert-error">{{ error }}</div>
-    <div *ngIf="success" class="alert alert-success">{{ success }}</div>
+    <div *ngIf="error()" class="alert alert-error">{{ error() }}</div>
+    <div *ngIf="success()" class="alert alert-success">{{ success() }}</div>
 
     <!-- LOGIN FORM -->
-    <form *ngIf="isLoginMode" [formGroup]="loginForm" (ngSubmit)="onLogin()" class="form">
+    <form *ngIf="isLoginMode()" [formGroup]="loginForm" (ngSubmit)="onLogin()" class="form">
       <h3>Iniciar Sesión</h3>
 
       <div class="form-group">
@@ -36,10 +36,10 @@
 
       <button
         type="submit"
-        [disabled]="!loginForm.valid || loading"
+        [disabled]="!loginForm.valid || loading()"
         class="btn btn-primary"
       >
-        {{ loading ? 'Cargando...' : 'Iniciar Sesión' }}
+        {{ loading() ? 'Cargando...' : 'Iniciar Sesión' }}
       </button>
 
       <div class="divider">O</div>
@@ -61,7 +61,7 @@
     </form>
 
     <!-- REGISTER FORM -->
-    <form *ngIf="!isLoginMode" [formGroup]="registerForm" (ngSubmit)="onRegister()" class="form">
+    <form *ngIf="!isLoginMode()" [formGroup]="registerForm" (ngSubmit)="onRegister()" class="form">
       <h3>Crear Cuenta</h3>
 
       <div class="form-group">
@@ -110,10 +110,10 @@
 
       <button
         type="submit"
-        [disabled]="!registerForm.valid || loading"
+        [disabled]="!registerForm.valid || loading()"
         class="btn btn-primary"
       >
-        {{ loading ? 'Registrando...' : 'Registrarse' }}
+        {{ loading() ? 'Registrando...' : 'Registrarse' }}
       </button>
 
       <div class="divider">O</div>

@@ -31,7 +31,7 @@ describe('LoginComponent', () => {
   });
 
   function fillRegister(rol = 'COMPRADOR'): void {
-    component.isLoginMode = false;
+    component.isLoginMode.set(false);
     component.registerForm.setValue({ usuario: 'nuevo', email: 'nuevo@modoc.com', password: 'secreto1', rol });
   }
 
@@ -49,8 +49,8 @@ describe('LoginComponent', () => {
     authService.register.mockReturnValue(throwError(() => ({ status: 409 })));
     fillRegister();
     component.onRegister();
-    expect(component.error).toContain('ya existe');
-    expect(component.loading).toBe(false);
+    expect(component.error()).toContain('ya existe');
+    expect(component.loading()).toBe(false);
     expect(navigate).not.toHaveBeenCalled();
   });
 
@@ -58,10 +58,10 @@ describe('LoginComponent', () => {
     authService.register.mockReturnValue(throwError(() => ({ etapa: 'login', cause: { status: 401 } })));
     fillRegister();
     component.onRegister();
-    expect(component.success).toBe('Registro exitoso. Inicia sesión');
-    expect(component.error).toBe('');
-    expect(component.isLoginMode).toBe(true);
-    expect(component.loading).toBe(false);
+    expect(component.success()).toBe('Registro exitoso. Inicia sesión');
+    expect(component.error()).toBe('');
+    expect(component.isLoginMode()).toBe(true);
+    expect(component.loading()).toBe(false);
     expect(component.loginForm.value.usuario).toBe('nuevo');
     vi.advanceTimersByTime(1000);
     expect(navigate).not.toHaveBeenCalled();

@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
@@ -10,7 +11,7 @@ describe('PanelAutorizadorComponent — detalle de partidas', () => {
   let component: PanelAutorizadorComponent;
   let el: HTMLElement;
 
-  const authService = { getCurrentUser: vi.fn(), logout: vi.fn() };
+  const authService = { currentUser: signal<any>(null), logout: vi.fn() };
   const ordenService = { getOrdenes: vi.fn(), aprobarOrden: vi.fn(), rechazarOrden: vi.fn() };
 
   const enviada: any = {
@@ -23,7 +24,7 @@ describe('PanelAutorizadorComponent — detalle de partidas', () => {
   const borrador: any = { ...enviada, id: 6, folio: 'OC-2025-0006', estatus: 'BORRADOR' };
 
   async function setup(ordenes: any[]): Promise<void> {
-    authService.getCurrentUser.mockReset().mockReturnValue({ id: 'a1', nombre: 'Autorizador', email: 'a@modoc.com', roles: ['AUTORIZADOR'] });
+    authService.currentUser.set({ id: 'a1', nombre: 'Autorizador', email: 'a@modoc.com', roles: ['AUTORIZADOR'] });
     ordenService.getOrdenes.mockReset().mockReturnValue(of(ordenes));
     ordenService.aprobarOrden.mockReset();
     await TestBed.configureTestingModule({
@@ -41,7 +42,7 @@ describe('PanelAutorizadorComponent — detalle de partidas', () => {
   }
 
   function render(): void {
-    (component as any).cdr.markForCheck();
+    fixture.componentRef.changeDetectorRef.markForCheck();
     fixture.detectChanges();
   }
 
@@ -87,5 +88,24 @@ describe('PanelAutorizadorComponent — detalle de partidas', () => {
       vi.clearAllTimers();
       vi.useRealTimers();
     }
+  });
+
+  it('Signals: ordenes y estado de UI son signals; la vista se actualiza sin ChangeDetectorRef', async () => {
+    await setup([enviada, borrador]);
+    expect(component.currentUser()?.nombre).toBe('Autorizador');
+    expect(component.ordenes().map(o => o.folio)).toEqual(['OC-2025-0005']);
+    expect(component.loading()).toBe(false);
+
+    component.openRejectForm(enviada);
+    expect(component.showRejectForm()).toBe(true);
+    expect(component.selectedOrdenId()).toBe(5);
+    fixture.detectChanges(); // sin markForCheck
+    expect(el.querySelector('.modal')).not.toBeNull();
+
+    component.closeRejectForm();
+    expect(component.showRejectForm()).toBe(false);
+    expect(component.selectedOrdenId()).toBeNull();
+    fixture.detectChanges();
+    expect(el.querySelector('.modal')).toBeNull();
   });
 });

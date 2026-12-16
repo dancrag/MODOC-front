@@ -1,4 +1,4 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -15,32 +15,27 @@ import { OrdenPartidasComponent } from '../orden-partidas/orden-partidas.compone
   styleUrls: ['./panel-autorizador.component.css']
 })
 export class PanelAutorizadorComponent implements OnInit {
-  currentUser: any;
-  ordenes: Orden[] = [];
-  loading = false;
-  error = '';
-  success = '';
-  showRejectForm = false;
-  rejectForm: FormGroup;
-  selectedOrdenId: number | null = null;
+  private readonly authService = inject(AuthService);
+  private readonly ordenService = inject(OrdenService);
+  private readonly router = inject(Router);
+  private readonly fb = inject(FormBuilder);
 
-  constructor(
-    private authService: AuthService,
-    private ordenService: OrdenService,
-    private router: Router,
-    private fb: FormBuilder,
-    private cdr: ChangeDetectorRef
-  ) {
-    this.rejectForm = this.fb.group({
-      motivo: ['', [Validators.required, Validators.maxLength(500)]]
-    });
-  }
+  readonly currentUser = this.authService.currentUser;
+  readonly ordenes = signal<Orden[]>([]);
+  readonly loading = signal(false);
+  readonly error = signal('');
+  readonly success = signal('');
+  readonly showRejectForm = signal(false);
+  readonly selectedOrdenId = signal<number | null>(null);
+
+  readonly rejectForm: FormGroup = this.fb.group({
+    motivo: ['', [Validators.required, Validators.maxLength(500)]]
+  });
 
   ngOnInit(): void {
     console.log('🔍 Panel Autorizador - Inicializando...');
-    this.currentUser = this.authService.getCurrentUser();
-    console.log('👤 Usuario actual:', this.currentUser);
-    if (!this.currentUser) {
+    console.log('👤 Usuario actual:', this.currentUser());
+    if (!this.currentUser()) {
       this.router.navigate(['/login']);
     }
     this.loadOrdenesEnviadas();
@@ -54,14 +49,12 @@ export class PanelAutorizadorComponent implements OnInit {
     this.ordenService.getOrdenes().subscribe({
       next: (ordenes) => {
         // Filtrar solo ENVIADA
-        this.ordenes = ordenes.filter(o => o.estatus === 'ENVIADA');
-        console.log('✅ Órdenes ENVIADA cargadas:', this.ordenes);
-        this.cdr.markForCheck();
+        this.ordenes.set(ordenes.filter(o => o.estatus === 'ENVIADA'));
+        console.log('✅ Órdenes ENVIADA cargadas:', this.ordenes());
       },
       error: (err) => {
         console.error('❌ Error cargando órdenes:', err);
-        this.ordenes = [];
-        this.cdr.markForCheck();
+        this.ordenes.set([]);
       }
     });
   }
@@ -72,21 +65,21 @@ export class PanelAutorizadorComponent implements OnInit {
   onAprobar(orden: Orden): void {
     if (!orden.id) return;
 
-    this.loading = true;
-    this.error = '';
-    this.success = '';
+    this.loading.set(true);
+    this.error.set('');
+    this.success.set('');
 
     this.ordenService.aprobarOrden(orden.id).subscribe({
       next: () => {
-        this.success = `✓ Orden ${orden.folio} aprobada exitosamente.`;
-        this.loading = false;
+        this.success.set(`✓ Orden ${orden.folio} aprobada exitosamente.`);
+        this.loading.set(false);
         setTimeout(() => {
           this.loadOrdenesEnviadas();
         }, 1000);
       },
       error: (err) => {
-        this.loading = false;
-        this.error = 'Error al aprobar la orden. Intenta de nuevo.';
+        this.loading.set(false);
+        this.error.set('Error al aprobar la orden. Intenta de nuevo.');
         console.error('Error:', err);
       }
     });
@@ -96,8 +89,8 @@ export class PanelAutorizadorComponent implements OnInit {
    * Abre modal para rechazar
    */
   openRejectForm(orden: Orden): void {
-    this.selectedOrdenId = orden.id || null;
-    this.showRejectForm = true;
+    this.selectedOrdenId.set(orden.id || null);
+    this.showRejectForm.set(true);
     this.rejectForm.reset();
   }
 
@@ -105,29 +98,30 @@ export class PanelAutorizadorComponent implements OnInit {
    * Rechaza una orden con motivo
    */
   onRechazar(): void {
-    if (!this.rejectForm.valid || !this.selectedOrdenId) {
-      this.error = 'Por favor ingresa un motivo';
+    const ordenId = this.selectedOrdenId();
+    if (!this.rejectForm.valid || !ordenId) {
+      this.error.set('Por favor ingresa un motivo');
       return;
     }
 
-    this.loading = true;
-    this.error = '';
-    this.success = '';
+    this.loading.set(true);
+    this.error.set('');
+    this.success.set('');
     const motivo = this.rejectForm.get('motivo')?.value;
 
-    this.ordenService.rechazarOrden(this.selectedOrdenId, motivo).subscribe({
+    this.ordenService.rechazarOrden(ordenId, motivo).subscribe({
       next: (orden) => {
-        this.success = `✓ Orden ${orden.folio} rechazada. El comprador recibirá la notificación.`;
-        this.showRejectForm = false;
-        this.selectedOrdenId = null;
-        this.loading = false;
+        this.success.set(`✓ Orden ${orden.folio} rechazada. El comprador recibirá la notificación.`);
+        this.showRejectForm.set(false);
+        this.selectedOrdenId.set(null);
+        this.loading.set(false);
         setTimeout(() => {
           this.loadOrdenesEnviadas();
         }, 1000);
       },
       error: (err) => {
-        this.loading = false;
-        this.error = 'Error al rechazar la orden. Intenta de nuevo.';
+        this.loading.set(false);
+        this.error.set('Error al rechazar la orden. Intenta de nuevo.');
         console.error('Error:', err);
       }
     });
@@ -137,8 +131,8 @@ export class PanelAutorizadorComponent implements OnInit {
    * Cierra modal de rechazo
    */
   closeRejectForm(): void {
-    this.showRejectForm = false;
-    this.selectedOrdenId = null;
+    this.showRejectForm.set(false);
+    this.selectedOrdenId.set(null);
     this.rejectForm.reset();
   }
 

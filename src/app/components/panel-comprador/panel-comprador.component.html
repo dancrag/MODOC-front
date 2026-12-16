@@ -5,30 +5,30 @@
       <p class="subtitle">Gestión de Órdenes de Compra</p>
     </div>
     <div class="user-section">
-      <span class="user-info">{{ currentUser?.nombre }}</span>
+      <span class="user-info">{{ currentUser()?.nombre }}</span>
       <button (click)="onLogout()" class="btn btn-logout">Cerrar Sesión</button>
     </div>
   </div>
 
   <div class="container">
     <!-- ALERTS -->
-    <div *ngIf="error" class="alert alert-error">{{ error }}</div>
-    <div *ngIf="success" class="alert alert-success">{{ success }}</div>
+    <div *ngIf="error()" class="alert alert-error">{{ error() }}</div>
+    <div *ngIf="success()" class="alert alert-success">{{ success() }}</div>
 
     <!-- BOTÓN CREAR ORDEN -->
     <div class="actions">
       <button
-        (click)="ordenEnEdicion ? onCancelarEdicion() : (showForm = !showForm)"
+        (click)="ordenEnEdicion() ? onCancelarEdicion() : showForm.set(!showForm())"
         class="btn btn-primary"
-        [class.active]="showForm"
+        [class.active]="showForm()"
       >
-        {{ showForm ? '✕ Cancelar' : '✚ Nueva Orden de Compra' }}
+        {{ showForm() ? '✕ Cancelar' : '✚ Nueva Orden de Compra' }}
       </button>
     </div>
 
     <!-- FORMULARIO CREAR ORDEN -->
-    <div *ngIf="showForm" class="form-section">
-      <h2>{{ ordenEnEdicion ? 'Editar Orden' : 'Nueva Orden' }}</h2>
+    <div *ngIf="showForm()" class="form-section">
+      <h2>{{ ordenEnEdicion() ? 'Editar Orden' : 'Nueva Orden' }}</h2>
       <form [formGroup]="ordenForm" (ngSubmit)="onCreateOrden()" class="form">
         <!-- DATOS BÁSICOS -->
         <div class="form-row">
@@ -68,9 +68,9 @@
         </div>
 
         <!-- TIPO DE ORDEN CALCULADO -->
-        <div class="tipo-calculado" *ngIf="tipoOrdenCalculado">
-          <span class="badge" [ngClass]="'badge-' + tipoOrdenCalculado.toLowerCase()">
-            📋 Tipo: {{ tipoOrdenCalculado }}
+        <div class="tipo-calculado" *ngIf="tipoOrdenCalculado()">
+          <span class="badge" [ngClass]="'badge-' + tipoOrdenCalculado()!.toLowerCase()">
+            📋 Tipo: {{ tipoOrdenCalculado() }}
           </span>
         </div>
 
@@ -147,7 +147,7 @@
                   />
                 </div>
               </div>
-              <div class="importe-partida">Importe: ${{ importeMaterial(i) | number: '1.2-2' }}</div>
+              <div class="importe-partida">Importe: ${{ importesMaterial()[i] | number: '1.2-2' }}</div>
             </div>
           </div>
         </div>
@@ -225,7 +225,7 @@
                   />
                 </div>
               </div>
-              <div class="importe-partida">Importe: ${{ importeHoras(i) | number: '1.2-2' }}</div>
+              <div class="importe-partida">Importe: ${{ importesHoras()[i] | number: '1.2-2' }}</div>
             </div>
           </div>
         </div>
@@ -234,15 +234,15 @@
         <div class="totales-form">
           <div class="total-linea">
             <span class="label">Subtotal:</span>
-            <span class="subtotal-valor">${{ totales.subtotal | number: '1.2-2' }}</span>
+            <span class="subtotal-valor">${{ totales().subtotal | number: '1.2-2' }}</span>
           </div>
           <div class="total-linea">
             <span class="label">IVA (16%):</span>
-            <span class="iva-valor">${{ totales.iva | number: '1.2-2' }}</span>
+            <span class="iva-valor">${{ totales().iva | number: '1.2-2' }}</span>
           </div>
           <div class="total-linea total-final">
             <span class="label">Total:</span>
-            <span class="total-valor amount">${{ totales.total | number: '1.2-2' }}</span>
+            <span class="total-valor amount">${{ totales().total | number: '1.2-2' }}</span>
           </div>
         </div>
 
@@ -250,18 +250,18 @@
         <div class="form-actions">
           <button
             type="submit"
-            [disabled]="ordenForm.invalid || loading || !tipoOrdenCalculado"
+            [disabled]="ordenForm.invalid || loading() || !tipoOrdenCalculado()"
             class="btn btn-primary btn-large"
           >
-            {{ ordenEnEdicion
-                ? (loading ? 'Guardando...' : '✓ Guardar Cambios')
-                : (loading ? 'Creando...' : '✓ Crear Orden') }}
+            {{ ordenEnEdicion()
+                ? (loading() ? 'Guardando...' : '✓ Guardar Cambios')
+                : (loading() ? 'Creando...' : '✓ Crear Orden') }}
           </button>
           <button
-            *ngIf="ordenEnEdicion"
+            *ngIf="ordenEnEdicion()"
             type="button"
             (click)="onCancelarEdicion()"
-            [disabled]="loading"
+            [disabled]="loading()"
             class="btn btn-secondary btn-large"
           >
             ✕ Cancelar Edición
@@ -274,11 +274,11 @@
     <div class="ordenes-section">
       <h2>Mis Órdenes de Compra</h2>
 
-      <div *ngIf="ordenes.length === 0" class="empty-state">
+      <div *ngIf="ordenes().length === 0" class="empty-state">
         <p>No tienes órdenes de compra aún. Crea una para comenzar.</p>
       </div>
 
-      <div *ngFor="let orden of ordenes" class="orden-card">
+      <div *ngFor="let orden of ordenes()" class="orden-card">
         <div class="orden-header">
           <div>
             <h3>{{ orden.folio }}</h3>
@@ -314,14 +314,14 @@
         <div class="orden-actions" *ngIf="orden.estatus === 'BORRADOR'">
           <button
             (click)="onEditar(orden)"
-            [disabled]="loading"
+            [disabled]="loading()"
             class="btn btn-secondary"
           >
             ✎ Editar
           </button>
           <button
             (click)="onEnviar(orden)"
-            [disabled]="loading"
+            [disabled]="loading()"
             class="btn btn-primary"
           >
             ✈ Enviar a Autorización
@@ -331,13 +331,13 @@
     </div>
 
     <!-- ÓRDENES RECHAZADAS -->
-    <div class="ordenes-section rechazadas-section" *ngIf="ordenesRechazadas.length > 0">
+    <div class="ordenes-section rechazadas-section" *ngIf="ordenesRechazadas().length > 0">
       <h2>Órdenes Rechazadas</h2>
       <div class="info-banner">
         <p>Las órdenes que fueron rechazadas aparecen aquí. Puedes corregirlas y enviarlas nuevamente.</p>
       </div>
 
-      <div *ngFor="let orden of ordenesRechazadas" class="orden-card orden-rechazada">
+      <div *ngFor="let orden of ordenesRechazadas()" class="orden-card orden-rechazada">
         <div class="orden-header">
           <div>
             <h3>{{ orden.folio }}</h3>
@@ -377,7 +377,7 @@
         <div class="orden-actions">
           <button
             (click)="onCorregir(orden)"
-            [disabled]="loading"
+            [disabled]="loading()"
             class="btn btn-primary"
           >
             ✎ Corregir y Enviar

@@ -84,4 +84,30 @@ describe('AuthService', () => {
     expect(localStorage.getItem('auth_token')).toBe('t');
     expect(service.getCurrentUser()?.roles).toEqual(['COMPRADOR']);
   });
+
+  it('Signals: currentUser refleja login y logout, y hasRole lo sigue', () => {
+    expect(service.currentUser()).toBeNull();
+    service.login('danielcruz', 'password123', '').subscribe();
+    http.expectOne('http://localhost:8080/auth/login')
+      .flush({ token: 't', usuario: 'danielcruz', email: 'd@x.com', rol: 'AUTORIZADOR' });
+    expect(service.currentUser()?.nombre).toBe('danielcruz');
+    expect(service.hasRole('AUTORIZADOR')).toBe(true);
+
+    service.logout();
+    expect(service.currentUser()).toBeNull();
+    expect(service.hasRole('AUTORIZADOR')).toBe(false);
+    expect(localStorage.getItem('auth_token')).toBeNull();
+    expect(localStorage.getItem('auth_user')).toBeNull();
+  });
+
+  it('Signals: currentUser se restaura desde localStorage al crear el servicio', () => {
+    localStorage.setItem('auth_token', 't');
+    localStorage.setItem('auth_user', JSON.stringify({ id: 'x', nombre: 'Guardado', email: 'g@x.com', roles: ['COMPRADOR'] }));
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    service = TestBed.inject(AuthService);
+    http = TestBed.inject(HttpTestingController);
+    expect(service.currentUser()?.nombre).toBe('Guardado');
+    expect(service.getCurrentUser()?.nombre).toBe('Guardado');
+  });
 });
