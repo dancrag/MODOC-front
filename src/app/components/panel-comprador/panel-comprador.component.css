@@ -328,7 +328,7 @@
 .orden-header h3 {
   margin: 0;
   color: #333;
-  font-family: monospace;
+  font-family: inherit;
 }
 
 .text-muted {
@@ -395,42 +395,6 @@
 .orden-status.status-rechazada {
   background: #ffebee;
   color: #c62828;
-}
-
-.orden-partidas {
-  margin-top: 15px;
-  padding-top: 15px;
-  border-top: 1px solid #eee;
-  font-size: 13px;
-}
-
-.partida-linea {
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1fr;
-  gap: 10px;
-  padding: 4px 0;
-  color: #333;
-}
-
-.partida-desc {
-  overflow-wrap: anywhere;
-}
-
-.partida-importe {
-  text-align: right;
-  font-weight: 600;
-}
-
-.orden-subtotal {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-  margin-top: 6px;
-  font-weight: 600;
-}
-
-.orden-subtotal .label {
-  color: #666;
 }
 
 .orden-rechazada {
