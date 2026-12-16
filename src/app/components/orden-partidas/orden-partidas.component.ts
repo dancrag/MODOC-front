@@ -1,4 +1,4 @@
-import { Component, Input } from '@angular/core';
+import { Component, computed, input, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Orden, PartidaHoras, PartidaMaterial } from '../../models';
 import {
@@ -17,28 +17,18 @@ import {
   styleUrls: ['./orden-partidas.component.css']
 })
 export class OrdenPartidasComponent {
-  @Input() orden!: Orden;
+  readonly orden = input.required<Orden>();
 
-  expandido = false;
+  readonly expandido = signal(false);
+
+  private readonly partidas = computed(() => extraerPartidas(this.orden()));
+  readonly materiales = computed<PartidaMaterial[]>(() => this.partidas().materiales);
+  readonly horas = computed<PartidaHoras[]>(() => this.partidas().horas);
+  readonly tienePartidas = computed(() => this.materiales().length + this.horas().length > 0);
+  readonly subtotal = computed(() => subtotalListado(this.orden()));
 
   toggle(): void {
-    this.expandido = !this.expandido;
-  }
-
-  get materiales(): PartidaMaterial[] {
-    return this.orden ? extraerPartidas(this.orden).materiales : [];
-  }
-
-  get horas(): PartidaHoras[] {
-    return this.orden ? extraerPartidas(this.orden).horas : [];
-  }
-
-  get tienePartidas(): boolean {
-    return this.materiales.length + this.horas.length > 0;
-  }
-
-  get subtotal(): number {
-    return subtotalListado(this.orden);
+    this.expandido.update(v => !v);
   }
 
   importeMaterial(p: PartidaMaterial): number {

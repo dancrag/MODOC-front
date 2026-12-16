@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
@@ -11,7 +12,7 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
   let el: HTMLElement;
 
   const authService = {
-    getCurrentUser: vi.fn(),
+    currentUser: signal<any>(null),
     logout: vi.fn()
   };
   const ordenService = {
@@ -23,7 +24,7 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
   };
 
   async function setup(ordenes: any[] = []): Promise<void> {
-    authService.getCurrentUser.mockReset().mockReturnValue({ id: 'c1', nombre: 'Comprador', email: 'c@modoc.com', roles: ['COMPRADOR'] });
+    authService.currentUser.set({ id: 'c1', nombre: 'Comprador', email: 'c@modoc.com', roles: ['COMPRADOR'] });
     ordenService.getOrdenes.mockReset().mockReturnValue(of(ordenes));
     ordenService.createOrden.mockReset();
     ordenService.actualizarOrden.mockReset();
@@ -43,12 +44,12 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
 
   // Zoneless: los cambios programáticos no marcan la vista; se marca antes de renderizar.
   function render(): void {
-    (component as any).cdr.markForCheck();
+    fixture.componentRef.changeDetectorRef.markForCheck();
     fixture.detectChanges();
   }
 
   function openForm(): void {
-    component.showForm = true;
+    component.showForm.set(true);
     render();
   }
 
@@ -232,5 +233,33 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
     expect(lineasR[0]).toContain('Cable');
     expect(lineasR[0]).toContain('$20.00');
     expect(rechazada.querySelector('.orden-subtotal')?.textContent).toContain('$20.00');
+  });
+
+  it('Signals: listas, tipo y totales derivados con computed; la vista sigue a los signals', async () => {
+    await setup(ordenesListado());
+    expect(component.currentUser()?.nombre).toBe('Comprador');
+    expect(component.ordenes().map(o => o.folio)).toEqual(['OC-2025-0001']);
+    expect(component.ordenesRechazadas().map(o => o.folio)).toEqual(['OC-2025-0002']);
+
+    expect(component.tipoOrdenCalculado()).toBeNull();
+    addMaterial('2', '10.50');
+    expect(component.tipoOrdenCalculado()).toBe('COMPRA');
+    addHoras('3', '100');
+    expect(component.tipoOrdenCalculado()).toBe('MIXTA');
+    expect(component.importesMaterial()).toEqual([21]);
+    expect(component.importesHoras()).toEqual([300]);
+    const t = component.totales();
+    expect(t.subtotal).toBeCloseTo(321, 2);
+    expect(t.iva).toBeCloseTo(51.36, 2);
+    expect(t.total).toBeCloseTo(372.36, 2);
+
+    component.removePartidaMaterial(0);
+    expect(component.tipoOrdenCalculado()).toBe('SERVICIO');
+    expect(component.totales().subtotal).toBeCloseTo(300, 2);
+
+    component.showForm.set(true);
+    fixture.detectChanges(); // sin markForCheck
+    expect(el.querySelector('.form-section')).not.toBeNull();
+    expect(importes()).toEqual(['Importe: $300.00']);
   });
 });

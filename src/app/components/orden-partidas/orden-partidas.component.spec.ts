@@ -75,4 +75,23 @@ describe('OrdenPartidasComponent — ocultar/desplegar partidas', () => {
     expect(boton()).toBeNull();
     expect(el.querySelector('.orden-partidas')).toBeNull();
   });
+
+  it('Signals: expandido es un signal y los derivados son computed que siguen al input', async () => {
+    await setup(ordenMixta);
+    const c = fixture.componentInstance;
+    expect(c.expandido()).toBe(false);
+    c.toggle();
+    expect(c.expandido()).toBe(true);
+    expect(c.materiales().length).toBe(1);
+    expect(c.horas().length).toBe(1);
+    expect(c.tienePartidas()).toBe(true);
+    expect(c.subtotal()).toBe(321);
+
+    fixture.componentRef.setInput('orden', { ...ordenMixta, partidasHoras: [] });
+    expect(c.horas().length).toBe(0);
+    expect(c.subtotal()).toBe(21);
+
+    fixture.detectChanges(); // sin markForCheck: el signal marca la vista
+    expect(lineas().length).toBe(1);
+  });
 });

@@ -5,25 +5,25 @@
       <p class="subtitle">Revisión y Aprobación de Órdenes</p>
     </div>
     <div class="user-section">
-      <span class="user-info">{{ currentUser?.nombre }}</span>
+      <span class="user-info">{{ currentUser()?.nombre }}</span>
       <button (click)="onLogout()" class="btn btn-logout">Cerrar Sesión</button>
     </div>
   </div>
 
   <div class="container">
     <!-- ALERTS -->
-    <div *ngIf="error" class="alert alert-error">{{ error }}</div>
-    <div *ngIf="success" class="alert alert-success">{{ success }}</div>
+    <div *ngIf="error()" class="alert alert-error">{{ error() }}</div>
+    <div *ngIf="success()" class="alert alert-success">{{ success() }}</div>
 
     <!-- ÓRDENES PENDIENTES DE APROBACIÓN -->
     <div class="ordenes-section">
       <h2>Órdenes Pendientes de Aprobación</h2>
 
-      <div *ngIf="ordenes.length === 0" class="empty-state">
+      <div *ngIf="ordenes().length === 0" class="empty-state">
         <p>No hay órdenes pendientes de aprobación. ¡Todo al día!</p>
       </div>
 
-      <div *ngFor="let orden of ordenes" class="orden-card">
+      <div *ngFor="let orden of ordenes()" class="orden-card">
         <div class="orden-header">
           <div>
             <h3>{{ orden.folio }}</h3>
@@ -58,14 +58,14 @@
         <div class="orden-actions">
           <button
             (click)="onAprobar(orden)"
-            [disabled]="loading"
+            [disabled]="loading()"
             class="btn btn-success"
           >
             ✓ Aprobar
           </button>
           <button
             (click)="openRejectForm(orden)"
-            [disabled]="loading"
+            [disabled]="loading()"
             class="btn btn-danger"
           >
             ✕ Rechazar
@@ -75,7 +75,7 @@
     </div>
 
     <!-- MODAL RECHAZAR -->
-    <div *ngIf="showRejectForm" class="modal-overlay" (click)="closeRejectForm()">
+    <div *ngIf="showRejectForm()" class="modal-overlay" (click)="closeRejectForm()">
       <div class="modal" (click)="$event.stopPropagation()">
         <div class="modal-header">
           <h2>Rechazar Orden</h2>
@@ -103,10 +103,10 @@
             </button>
             <button
               type="submit"
-              [disabled]="rejectForm.invalid || loading"
+              [disabled]="rejectForm.invalid || loading()"
               class="btn btn-danger btn-large"
             >
-              {{ loading ? 'Rechazando...' : '✓ Rechazar Orden' }}
+              {{ loading() ? 'Rechazando...' : '✓ Rechazar Orden' }}
             </button>
           </div>
         </form>
