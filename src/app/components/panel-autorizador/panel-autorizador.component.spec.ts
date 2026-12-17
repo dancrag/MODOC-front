@@ -8,13 +8,17 @@ import { OrdenService } from '../../services/orden.service';
 import { NotificationService } from '../../services/notification.service';
 import { ApiError } from '../../models/api-error';
 
+const pagina = (content: any[], page = 0, size = 10, totalElements = content.length): any => ({
+  content, page, size, totalElements, totalPages: Math.ceil(totalElements / size)
+});
+
 describe('PanelAutorizadorComponent — detalle de partidas', () => {
   let fixture: ComponentFixture<PanelAutorizadorComponent>;
   let component: PanelAutorizadorComponent;
   let el: HTMLElement;
 
   const authService = { currentUser: signal<any>(null), logout: vi.fn() };
-  const ordenService = { getOrdenes: vi.fn(), aprobarOrden: vi.fn(), rechazarOrden: vi.fn() };
+  const ordenService = { getOrdenesPaginadas: vi.fn(), aprobarOrden: vi.fn(), rechazarOrden: vi.fn() };
 
   const enviada: any = {
     id: 5, folio: 'OC-2025-0005', tipo: 'MIXTA', proveedor: 'ACME', estatus: 'ENVIADA',
@@ -27,7 +31,7 @@ describe('PanelAutorizadorComponent — detalle de partidas', () => {
 
   async function setup(ordenes: any[]): Promise<void> {
     authService.currentUser.set({ id: 'a1', nombre: 'Autorizador', email: 'a@modoc.com', roles: ['AUTORIZADOR'] });
-    ordenService.getOrdenes.mockReset().mockReturnValue(of(ordenes));
+    ordenService.getOrdenesPaginadas.mockReset().mockReturnValue(of(pagina(ordenes)));
     ordenService.aprobarOrden.mockReset();
     await TestBed.configureTestingModule({
       imports: [PanelAutorizadorComponent],
@@ -69,13 +73,62 @@ describe('PanelAutorizadorComponent — detalle de partidas', () => {
     expect(card.querySelector('.orden-subtotal')?.textContent).toContain('$321.00');
   });
 
-  it('PRESERVE: solo lista órdenes ENVIADA', async () => {
-    await setup([enviada, borrador]);
-    render();
-    const cards = Array.from(el.querySelectorAll('.orden-card'));
-    expect(cards.length).toBe(1);
-    expect(cards[0].textContent).toContain('OC-2025-0005');
-    expect(el.textContent).not.toContain('OC-2025-0006');
+  describe('S24: filtros con ENVIADA por defecto', () => {
+    const selectEstatus = () => el.querySelector('app-filtros-ordenes select#filtro-estatus') as HTMLSelectElement;
+    const boton = (root: ParentNode, texto: string) =>
+      Array.from(root.querySelectorAll('button')).find(b => b.textContent!.trim() === texto);
+
+    it('carga inicial con estatus=ENVIADA, page=0, size=10 y el select en ENVIADA', async () => {
+      await setup([enviada]);
+      render();
+      expect(ordenService.getOrdenesPaginadas).toHaveBeenCalledTimes(1);
+      expect(ordenService.getOrdenesPaginadas).toHaveBeenCalledWith({ estatus: 'ENVIADA' }, 0, 10);
+      expect(selectEstatus().value).toBe('ENVIADA');
+      expect(el.querySelector('app-paginador')).not.toBeNull();
+    });
+
+    it('Aprobar/Rechazar solo en tarjetas ENVIADA', async () => {
+      await setup([enviada, borrador]);
+      render();
+      const cards = Array.from(el.querySelectorAll('.orden-card'));
+      expect(cards.length).toBe(2);
+      expect(boton(cards[0], '✓ Aprobar')).toBeTruthy();
+      expect(boton(cards[0], '✕ Rechazar')).toBeTruthy();
+      expect(cards[1].textContent).toContain('OC-2025-0006');
+      expect(boton(cards[1], '✓ Aprobar')).toBeUndefined();
+      expect(boton(cards[1], '✕ Rechazar')).toBeUndefined();
+    });
+
+    it('elegir "Todos" quita el estatus y vuelve a la página 0', async () => {
+      await setup([enviada]);
+      component.onPaginaChange(1);
+      selectEstatus().value = '';
+      selectEstatus().dispatchEvent(new Event('change'));
+      expect(ordenService.getOrdenesPaginadas.mock.calls.at(-1)).toEqual([{}, 0, 10]);
+      expect(component.page()).toBe(0);
+    });
+
+    it('sin resultados muestra "No hay órdenes que coincidan con los filtros"', async () => {
+      await setup([]);
+      render();
+      expect(el.querySelector('.ordenes-section .empty-state')?.textContent?.trim()).toBe('No hay órdenes que coincidan con los filtros');
+    });
+
+    it('tras aprobar recarga la página actual con los filtros vigentes', async () => {
+      await setup([enviada]);
+      ordenService.aprobarOrden.mockReturnValue(of({ ...enviada, estatus: 'APROBADA' }));
+      vi.useFakeTimers();
+      try {
+        component.onAprobar(enviada);
+        ordenService.getOrdenesPaginadas.mockClear();
+        vi.advanceTimersByTime(1000);
+        expect(ordenService.getOrdenesPaginadas).toHaveBeenCalledTimes(1);
+        expect(ordenService.getOrdenesPaginadas).toHaveBeenCalledWith({ estatus: 'ENVIADA' }, 0, 10);
+      } finally {
+        vi.clearAllTimers();
+        vi.useRealTimers();
+      }
+    });
   });
 
   it('PRESERVE: aprobar llama ordenService.aprobarOrden(id)', async () => {
@@ -95,7 +148,7 @@ describe('PanelAutorizadorComponent — detalle de partidas', () => {
   it('Signals: ordenes y estado de UI son signals; la vista se actualiza sin ChangeDetectorRef', async () => {
     await setup([enviada, borrador]);
     expect(component.currentUser()?.nombre).toBe('Autorizador');
-    expect(component.ordenes().map(o => o.folio)).toEqual(['OC-2025-0005']);
+    expect(component.ordenes().map(o => o.folio)).toEqual(['OC-2025-0005', 'OC-2025-0006']);
     expect(component.loading()).toBe(false);
 
     component.openRejectForm(enviada);
@@ -131,8 +184,8 @@ describe('PanelAutorizadorComponent — detalle de partidas', () => {
 
     it('un fallo al cargar las órdenes muestra el toast "Error al cargar las órdenes"', async () => {
       await setupToast();
-      ordenService.getOrdenes.mockReturnValue(throwError(() => apiError(403, 'Acceso denegado')));
-      component.loadOrdenesEnviadas();
+      ordenService.getOrdenesPaginadas.mockReturnValue(throwError(() => apiError(403, 'Acceso denegado')));
+      component.loadOrdenes();
       expect(notifications.notificaciones()).toEqual([expect.objectContaining({
         tipo: 'error', titulo: 'Error al cargar las órdenes', mensaje: 'Acceso denegado'
       })]);

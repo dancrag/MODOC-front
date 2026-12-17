@@ -19,7 +19,7 @@ describe('PanelAutorizadorComponent — async replies render without markForChec
       providers: [
         provideRouter([]),
         { provide: AuthService, useValue: { currentUser: signal({ nombre: 'A', roles: ['AUTORIZADOR'] }), logout: vi.fn() } },
-        { provide: OrdenService, useValue: { getOrdenes: () => of([enviada]), aprobarOrden: () => respuesta, rechazarOrden: vi.fn() } }
+        { provide: OrdenService, useValue: { getOrdenesPaginadas: () => of({ content: [enviada], page: 0, size: 10, totalElements: 1, totalPages: 1 }), aprobarOrden: () => respuesta, rechazarOrden: vi.fn() } }
       ]
     }).compileComponents();
     const fixture = TestBed.createComponent(PanelAutorizadorComponent);

@@ -1,0 +1,18 @@
+<nav class="paginador" aria-label="Paginación de órdenes">
+  <span class="paginador-total">{{ totalElements() }} {{ totalElements() === 1 ? 'resultado' : 'resultados' }}</span>
+
+  <div class="paginador-navegacion">
+    <button type="button" class="btn-pagina" [disabled]="esPrimera()" (click)="anterior()">Anterior</button>
+    <span class="paginador-pagina" aria-live="polite">Página {{ paginaVisible() }} de {{ totalPaginasVisible() }}</span>
+    <button type="button" class="btn-pagina" [disabled]="esUltima()" (click)="siguiente()">Siguiente</button>
+  </div>
+
+  <div class="paginador-tamano">
+    <label for="paginador-tamano">Tamaño de página</label>
+    <select id="paginador-tamano" (change)="onSizeChange($any($event.target).value)">
+      @for (t of tamanos; track t) {
+        <option [value]="t" [selected]="t === size()">{{ t }}</option>
+      }
+    </select>
+  </div>
+</nav>

@@ -31,6 +31,10 @@ function polyfillDialog(): void {
 }
 polyfillDialog();
 
+const pagina = (content: any[], page = 0, size = 10, totalElements = content.length): any => ({
+  content, page, size, totalElements, totalPages: Math.ceil(totalElements / size)
+});
+
 describe('PanelCompradorComponent — importes y subtotal', () => {
   let fixture: ComponentFixture<PanelCompradorComponent>;
   let component: PanelCompradorComponent;
@@ -41,7 +45,7 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
     logout: vi.fn()
   };
   const ordenService = {
-    getOrdenes: vi.fn(),
+    getOrdenesPaginadas: vi.fn(),
     createOrden: vi.fn(),
     actualizarOrden: vi.fn(),
     enviarOrden: vi.fn(),
@@ -50,7 +54,7 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
 
   async function setup(ordenes: any[] = []): Promise<void> {
     authService.currentUser.set({ id: 'c1', nombre: 'Comprador', email: 'c@modoc.com', roles: ['COMPRADOR'] });
-    ordenService.getOrdenes.mockReset().mockReturnValue(of(ordenes));
+    ordenService.getOrdenesPaginadas.mockReset().mockReturnValue(of(pagina(ordenes)));
     ordenService.createOrden.mockReset();
     ordenService.actualizarOrden.mockReset();
     await TestBed.configureTestingModule({
@@ -390,8 +394,7 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
   it('Signals: listas, tipo y totales derivados con computed; la vista sigue a los signals', async () => {
     await setup(ordenesListado());
     expect(component.currentUser()?.nombre).toBe('Comprador');
-    expect(component.ordenes().map(o => o.folio)).toEqual(['OC-2025-0001']);
-    expect(component.ordenesRechazadas().map(o => o.folio)).toEqual(['OC-2025-0002']);
+    expect(component.ordenes().map(o => o.folio)).toEqual(['OC-2025-0001', 'OC-2025-0002']);
 
     expect(component.tipoOrdenCalculado()).toBeNull();
     addMaterial('2', '10.50');
@@ -646,6 +649,106 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
     });
   });
 
+  describe('S23/S24: lista paginada con filtros', () => {
+    const boton = (root: ParentNode, texto: string) =>
+      Array.from(root.querySelectorAll('button')).find(b => b.textContent!.trim() === texto) as HTMLButtonElement;
+    const ultimaLlamada = () => ordenService.getOrdenesPaginadas.mock.calls.at(-1);
+    const selectEstatus = () => el.querySelector('app-filtros-ordenes select#filtro-estatus') as HTMLSelectElement;
+
+    function click(btn: HTMLElement): void {
+      btn.click();
+      render();
+    }
+    function elegir(s: HTMLSelectElement, valor: string): void {
+      s.value = valor;
+      s.dispatchEvent(new Event('change'));
+      render();
+    }
+    /** 25 órdenes en el backend: 3 páginas de 10. */
+    function backendCon25(): void {
+      ordenService.getOrdenesPaginadas.mockImplementation((_f: any, page: number, size: number) =>
+        of(pagina([ordenesListado()[0]], page, size, 25)));
+    }
+
+    it('carga inicial: una sola petición page=0, size=10, sin estatus', async () => {
+      await setup(ordenesListado());
+      render();
+      expect(ordenService.getOrdenesPaginadas).toHaveBeenCalledTimes(1);
+      expect(ordenService.getOrdenesPaginadas).toHaveBeenCalledWith({}, 0, 10);
+      expect(ultimaLlamada()![0].estatus).toBeUndefined();
+      expect(selectEstatus().value).toBe('');
+      expect(el.querySelector('app-paginador .paginador-pagina')?.textContent?.trim()).toBe('Página 1 de 1');
+      expect(el.querySelector('app-paginador .paginador-total')?.textContent?.trim()).toBe('2 resultados');
+    });
+
+    it('cambiar un filtro o el tamaño vuelve a la página 0', async () => {
+      await setup();
+      backendCon25();
+      component.loadOrdenes();
+      render();
+      click(boton(el, 'Siguiente'));
+      expect(ultimaLlamada()).toEqual([{}, 1, 10]);
+      expect(component.page()).toBe(1);
+
+      elegir(selectEstatus(), 'RECHAZADA');
+      expect(ultimaLlamada()).toEqual([{ estatus: 'RECHAZADA' }, 0, 10]);
+      expect(component.page()).toBe(0);
+
+      click(boton(el, 'Siguiente'));
+      const tamano = el.querySelector('app-paginador select#paginador-tamano') as HTMLSelectElement;
+      elegir(tamano, '20');
+      expect(ultimaLlamada()).toEqual([{ estatus: 'RECHAZADA' }, 0, 20]);
+      expect(component.size()).toBe(20);
+    });
+
+    it('una sola lista: sin sección "Órdenes Rechazadas"; la RECHAZADA muestra motivo y Corregir, el BORRADOR Editar/Enviar', async () => {
+      await setup(ordenesListado());
+      render();
+      expect(el.querySelector('.rechazadas-section')).toBeNull();
+      expect(el.textContent).not.toContain('Órdenes Rechazadas');
+      const cards = Array.from(el.querySelectorAll('.ordenes-section .orden-card'));
+      expect(cards.length).toBe(2);
+      const [borradorCard, rechazadaCard] = cards;
+      expect(boton(borradorCard, '✎ Editar')).toBeTruthy();
+      expect(boton(borradorCard, '✈ Enviar a Autorización')).toBeTruthy();
+      expect(boton(borradorCard, '✎ Corregir y Enviar')).toBeUndefined();
+      expect(rechazadaCard.querySelector('.motivo-texto')?.textContent?.trim()).toBe('Caro');
+      expect(boton(rechazadaCard, '✎ Corregir y Enviar')).toBeTruthy();
+      expect(boton(rechazadaCard, '✎ Editar')).toBeUndefined();
+    });
+
+    it('sin resultados muestra "No hay órdenes que coincidan con los filtros"', async () => {
+      await setup([]);
+      render();
+      expect(el.querySelector('.ordenes-section .empty-state')?.textContent?.trim()).toBe('No hay órdenes que coincidan con los filtros');
+      expect(el.querySelectorAll('.orden-card').length).toBe(0);
+    });
+
+    it('tras crear una orden recarga la página actual con los filtros vigentes', async () => {
+      await setup();
+      backendCon25();
+      component.onFiltrosChange({ proveedor: 'acme' });
+      component.onPaginaChange(1);
+      ordenService.getOrdenesPaginadas.mockClear();
+      ordenService.createOrden.mockReturnValue(of({ folio: 'OC-2025-0009', tipo: 'COMPRA' }));
+      component.ordenForm.patchValue({ proveedor: 'ACME' });
+      addMaterial('2', '10.50');
+      component.onCreateOrden();
+      expect(ordenService.getOrdenesPaginadas).toHaveBeenCalledTimes(1);
+      expect(ordenService.getOrdenesPaginadas).toHaveBeenCalledWith({ proveedor: 'acme' }, 1, 10);
+    });
+
+    it('si la página actual queda vacía (page > 0) retrocede una página', async () => {
+      await setup();
+      ordenService.getOrdenesPaginadas.mockImplementation((_f: any, page: number, size: number) =>
+        of(page >= 2 ? pagina([], page, size, 20) : pagina([ordenesListado()[0]], page, size, 20)));
+      component.onPaginaChange(2);
+      expect(ultimaLlamada()).toEqual([{}, 1, 10]);
+      expect(component.page()).toBe(1);
+      expect(component.ordenes().length).toBe(1);
+    });
+  });
+
   describe('S21: errores como toast', () => {
     const apiError = (status: number, message: string, details: string[] = []): ApiError => ({
       timestamp: '2025-01-15T10:00:00Z', status, error: 'X', message, path: '/api/ordenes', details
@@ -677,7 +780,7 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
 
     it('un fallo al cargar las órdenes muestra el toast "Error al cargar las órdenes"', async () => {
       await setupToast();
-      ordenService.getOrdenes.mockReturnValue(throwError(() => apiError(0, 'No se pudo conectar con el servidor')));
+      ordenService.getOrdenesPaginadas.mockReturnValue(throwError(() => apiError(0, 'No se pudo conectar con el servidor')));
       component.loadOrdenes();
       expect(unicoToast()).toEqual(expect.objectContaining({
         tipo: 'error', titulo: 'Error al cargar las órdenes', mensaje: 'No se pudo conectar con el servidor'

@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { Orden } from '../models';
+import { FiltrosOrden, Orden, Pagina } from '../models';
 
 @Injectable({
   providedIn: 'root'
@@ -12,17 +12,16 @@ export class OrdenService {
   constructor(private http: HttpClient) {}
 
   /**
-   * Obtiene todas las órdenes
+   * Obtiene una página de órdenes (page 0-based) filtrada en el backend.
+   * Solo se envían los filtros con valor.
    */
-  getOrdenes(): Observable<Orden[]> {
-    return this.http.get<Orden[]>(this.apiUrl);
-  }
-
-  /**
-   * Obtiene órdenes filtradas por estatus
-   */
-  getOrdenesByEstatus(estatus: string): Observable<Orden[]> {
-    return this.http.get<Orden[]>(`${this.apiUrl}?estatus=${estatus}`);
+  getOrdenesPaginadas(filtros: FiltrosOrden, page: number, size: number): Observable<Pagina<Orden>> {
+    let params = new HttpParams().set('page', page).set('size', size);
+    const proveedor = filtros.proveedor?.trim();
+    if (proveedor) params = params.set('proveedor', proveedor);
+    if (filtros.estatus) params = params.set('estatus', filtros.estatus);
+    if (filtros.tipo) params = params.set('tipo', filtros.tipo);
+    return this.http.get<Pagina<Orden>>(this.apiUrl, { params });
   }
 
   /**
