@@ -1,17 +1,20 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { OrdenService } from '../../services/orden.service';
 import { NotificationService } from '../../services/notification.service';
-import { Orden } from '../../models';
+import { Subscription } from 'rxjs';
+import { EstadusOrden, FiltrosOrden, Orden, Pagina } from '../../models';
 import { OrdenPartidasComponent } from '../orden-partidas/orden-partidas.component';
+import { FiltrosOrdenesComponent } from '../filtros-ordenes/filtros-ordenes.component';
+import { PaginadorComponent } from '../paginador/paginador.component';
 
 @Component({
   selector: 'app-panel-autorizador',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, OrdenPartidasComponent],
+  imports: [CommonModule, ReactiveFormsModule, OrdenPartidasComponent, FiltrosOrdenesComponent, PaginadorComponent],
   templateUrl: './panel-autorizador.component.html',
   styleUrls: ['./panel-autorizador.component.css']
 })
@@ -23,7 +26,15 @@ export class PanelAutorizadorComponent implements OnInit {
   private readonly notifications = inject(NotificationService);
 
   readonly currentUser = this.authService.currentUser;
-  readonly ordenes = signal<Orden[]>([]);
+  /** Estado del listado paginado; el filtro de estado inicia en ENVIADA pero es libre. */
+  readonly filtros = signal<FiltrosOrden>({ estatus: EstadusOrden.ENVIADA });
+  readonly page = signal(0);
+  readonly size = signal(10);
+  readonly pagina = signal<Pagina<Orden> | null>(null);
+  readonly cargando = signal(false);
+  readonly ordenes = computed(() => this.pagina()?.content ?? []);
+  private cargaActual?: Subscription;
+
   readonly loading = signal(false);
   readonly success = signal('');
   readonly showRejectForm = signal(false);
@@ -39,25 +50,49 @@ export class PanelAutorizadorComponent implements OnInit {
     if (!this.currentUser()) {
       this.router.navigate(['/login']);
     }
-    this.loadOrdenesEnviadas();
+    this.loadOrdenes();
   }
 
-  /**
-   * Carga órdenes con estatus ENVIADA
-   */
-  loadOrdenesEnviadas(): void {
-    console.log('🔄 Cargando órdenes ENVIADA...');
-    this.ordenService.getOrdenes().subscribe({
-      next: (ordenes) => {
-        // Filtrar solo ENVIADA
-        this.ordenes.set(ordenes.filter(o => o.estatus === 'ENVIADA'));
-        console.log('✅ Órdenes ENVIADA cargadas:', this.ordenes());
+  /** Carga (o recarga) la página actual con los filtros vigentes. */
+  loadOrdenes(): void {
+    this.cargaActual?.unsubscribe();
+    this.cargando.set(true);
+    this.cargaActual = this.ordenService.getOrdenesPaginadas(this.filtros(), this.page(), this.size()).subscribe({
+      next: (pagina) => {
+        // Si la página quedó vacía (p. ej. tras aprobar la última) se retrocede una.
+        if (pagina.content.length === 0 && this.page() > 0) {
+          this.page.update(p => p - 1);
+          this.loadOrdenes();
+          return;
+        }
+        this.pagina.set(pagina);
+        this.cargando.set(false);
       },
       error: (err) => {
         this.notifications.errorHttp('Error al cargar las órdenes', err);
-        this.ordenes.set([]);
+        this.pagina.set(null);
+        this.cargando.set(false);
       }
     });
+  }
+
+  /** Cambiar cualquier filtro vuelve a la primera página. */
+  onFiltrosChange(filtros: FiltrosOrden): void {
+    this.filtros.set(filtros);
+    this.page.set(0);
+    this.loadOrdenes();
+  }
+
+  onPaginaChange(page: number): void {
+    this.page.set(page);
+    this.loadOrdenes();
+  }
+
+  /** Cambiar el tamaño de página vuelve a la primera página. */
+  onSizeChange(size: number): void {
+    this.size.set(size);
+    this.page.set(0);
+    this.loadOrdenes();
   }
 
   /**
@@ -74,7 +109,7 @@ export class PanelAutorizadorComponent implements OnInit {
         this.success.set(`✓ Orden ${orden.folio} aprobada exitosamente.`);
         this.loading.set(false);
         setTimeout(() => {
-          this.loadOrdenesEnviadas();
+          this.loadOrdenes();
         }, 1000);
       },
       error: (err) => {
@@ -114,7 +149,7 @@ export class PanelAutorizadorComponent implements OnInit {
         this.selectedOrdenId.set(null);
         this.loading.set(false);
         setTimeout(() => {
-          this.loadOrdenesEnviadas();
+          this.loadOrdenes();
         }, 1000);
       },
       error: (err) => {

@@ -55,6 +55,22 @@ export interface Orden {
   motivoRechazo?: string;
 }
 
+/** Página de resultados del backend (page es 0-based). */
+export interface Pagina<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+/** Filtros del listado de órdenes; las claves vacías no se envían. */
+export interface FiltrosOrden {
+  proveedor?: string;
+  estatus?: EstadusOrden;
+  tipo?: TipoOrden;
+}
+
 export interface User {
   id: string;
   nombre: string;

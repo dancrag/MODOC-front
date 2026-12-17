@@ -6,18 +6,21 @@ import { Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { OrdenService } from '../../services/orden.service';
 import { NotificationService } from '../../services/notification.service';
-import { Orden, TipoOrden, Unidad, EstadusOrden } from '../../models';
+import { Subscription } from 'rxjs';
+import { FiltrosOrden, Orden, Pagina, TipoOrden, Unidad, EstadusOrden } from '../../models';
 import { calcularImporte, extraerPartidas } from '../../utils/importes';
 import { fechaLocalISO } from '../../utils/fechas';
 import { SoloDecimalDirective } from '../../directives/solo-decimal.directive';
 import { OrdenPartidasComponent } from '../orden-partidas/orden-partidas.component';
+import { FiltrosOrdenesComponent } from '../filtros-ordenes/filtros-ordenes.component';
+import { PaginadorComponent } from '../paginador/paginador.component';
 
 const IVA_TASA = 0.16;
 
 @Component({
   selector: 'app-panel-comprador',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, OrdenPartidasComponent, SoloDecimalDirective],
+  imports: [CommonModule, ReactiveFormsModule, OrdenPartidasComponent, SoloDecimalDirective, FiltrosOrdenesComponent, PaginadorComponent],
   templateUrl: './panel-comprador.component.html',
   styleUrls: ['./panel-comprador.component.css']
 })
@@ -30,10 +33,14 @@ export class PanelCompradorComponent implements OnInit {
 
   readonly currentUser = this.authService.currentUser;
 
-  /** Todas las órdenes del comprador; las listas visibles se derivan con computed. */
-  private readonly todasLasOrdenes = signal<Orden[]>([]);
-  readonly ordenes = computed(() => this.todasLasOrdenes().filter(o => o.estatus !== 'RECHAZADA'));
-  readonly ordenesRechazadas = computed(() => this.todasLasOrdenes().filter(o => o.estatus === 'RECHAZADA'));
+  /** Estado del listado paginado (una sola lista; las rechazadas se ven filtrando por estado). */
+  readonly filtros = signal<FiltrosOrden>({});
+  readonly page = signal(0);
+  readonly size = signal(10);
+  readonly pagina = signal<Pagina<Orden> | null>(null);
+  readonly cargando = signal(false);
+  readonly ordenes = computed(() => this.pagina()?.content ?? []);
+  private cargaActual?: Subscription;
 
   readonly loading = signal(false);
   readonly success = signal('');
@@ -117,19 +124,46 @@ export class PanelCompradorComponent implements OnInit {
     this.loadOrdenes();
   }
 
+  /** Carga (o recarga) la página actual con los filtros vigentes. */
   loadOrdenes(): void {
-    console.log('🔄 Cargando órdenes...');
-    this.ordenService.getOrdenes().subscribe({
-      next: (ordenes) => {
-        console.log('✅ Órdenes cargadas:', ordenes);
-        // Separar por estatus: Activas y Rechazadas
-        this.todasLasOrdenes.set(ordenes);
+    this.cargaActual?.unsubscribe();
+    this.cargando.set(true);
+    this.cargaActual = this.ordenService.getOrdenesPaginadas(this.filtros(), this.page(), this.size()).subscribe({
+      next: (pagina) => {
+        // Si la página quedó vacía (p. ej. tras un cambio de estado) se retrocede una.
+        if (pagina.content.length === 0 && this.page() > 0) {
+          this.page.update(p => p - 1);
+          this.loadOrdenes();
+          return;
+        }
+        this.pagina.set(pagina);
+        this.cargando.set(false);
       },
       error: (err) => {
         this.notifications.errorHttp('Error al cargar las órdenes', err);
-        this.todasLasOrdenes.set([]);
+        this.pagina.set(null);
+        this.cargando.set(false);
       }
     });
+  }
+
+  /** Cambiar cualquier filtro vuelve a la primera página. */
+  onFiltrosChange(filtros: FiltrosOrden): void {
+    this.filtros.set(filtros);
+    this.page.set(0);
+    this.loadOrdenes();
+  }
+
+  onPaginaChange(page: number): void {
+    this.page.set(page);
+    this.loadOrdenes();
+  }
+
+  /** Cambiar el tamaño de página vuelve a la primera página. */
+  onSizeChange(size: number): void {
+    this.size.set(size);
+    this.page.set(0);
+    this.loadOrdenes();
   }
 
   get partidasMaterial(): FormArray {
