@@ -158,6 +158,133 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
     }));
   });
 
+  describe('Fecha local en el formulario (no UTC)', () => {
+    // 16/dic/2026 23:59 hora local: en zonas al oeste de UTC, toISOString ya da el 17.
+    const NOCHE_LOCAL = new Date(2026, 11, 16, 23, 59);
+    const HOY = '2026-12-16';
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(NOCHE_LOCAL);
+    });
+    afterEach(() => vi.useRealTimers());
+
+    function fechasEnVista(): string[] {
+      return ['fechaSolicitud', 'fechaRequerida'].map(
+        n => (el.querySelector(`input[formControlName="${n}"]`) as HTMLInputElement).value
+      );
+    }
+
+    it('la nueva orden muestra la fecha local en solicitud y requerida', async () => {
+      await setup();
+      openForm();
+      expect(component.ordenForm.value.fechaSolicitud).toBe(HOY);
+      expect(component.ordenForm.value.fechaRequerida).toBe(HOY);
+      expect(fechasEnVista()).toEqual([HOY, HOY]);
+    });
+
+    it('tras crear una orden el formulario se reinicia con la fecha local', async () => {
+      await setup();
+      ordenService.createOrden.mockReturnValue(of({ folio: 'OC-2026-0001', tipo: 'COMPRA' }));
+      component.ordenForm.patchValue({ proveedor: 'ACME', fechaSolicitud: '2026-01-01', fechaRequerida: '2026-01-02' });
+      addMaterial('2', '10.50');
+      component.onCreateOrden();
+      expect(ordenService.createOrden).toHaveBeenCalledTimes(1);
+      openForm();
+      expect(fechasEnVista()).toEqual([HOY, HOY]);
+    });
+
+    it('al cancelar la edición el formulario vuelve a la fecha local', async () => {
+      await setup();
+      component.onEditar({
+        id: 7, folio: 'OC-2026-0007', tipo: 'COMPRA', proveedor: 'ACME', estatus: 'BORRADOR',
+        fechaSolicitud: '2026-01-15', fechaRequerida: '2026-01-20',
+        partidasMaterial: [], partidasHoras: []
+      } as any);
+      expect(component.ordenForm.value.fechaSolicitud).toBe('2026-01-15'); // string del backend intacto
+      component.onCancelarEdicion();
+      openForm();
+      expect(fechasEnVista()).toEqual([HOY, HOY]);
+    });
+
+    it('al editar, una fecha Date usa el día local y una ausente usa hoy local', async () => {
+      await setup();
+      component.onEditar({
+        id: 8, folio: 'OC-2026-0008', tipo: 'COMPRA', proveedor: 'ACME', estatus: 'BORRADOR',
+        fechaSolicitud: new Date(2026, 11, 16, 23, 59), fechaRequerida: undefined,
+        partidasMaterial: [], partidasHoras: []
+      } as any);
+      expect(component.ordenForm.value.fechaSolicitud).toBe(HOY);
+      expect(component.ordenForm.value.fechaRequerida).toBe(HOY);
+    });
+  });
+
+  describe('Campos numéricos no aceptan letras al escribir', () => {
+    const NUMERICOS = ['cantidad', 'precioUnitario', 'horas', 'tarifaHora'];
+
+    function campo(nombre: string): HTMLInputElement {
+      return el.querySelector(`input[formControlName="${nombre}"]`) as HTMLInputElement;
+    }
+
+    function escribir(nombre: string, valor: string, inputType = 'insertText'): void {
+      const input = campo(nombre);
+      input.value = valor;
+      input.dispatchEvent(new InputEvent('input', { inputType }));
+    }
+
+    it('los 4 campos numéricos son type="text" con inputmode="decimal"', async () => {
+      await setup();
+      openForm();
+      component.addPartidaMaterial();
+      component.addPartidaHoras();
+      render();
+      for (const n of NUMERICOS) {
+        expect(campo(n).getAttribute('type')).toBe('text');
+        expect(campo(n).getAttribute('inputmode')).toBe('decimal');
+      }
+    });
+
+    it('material: cantidad "2x" + precio "10.5" → control saneado e Importe: $21.00', async () => {
+      await setup();
+      openForm();
+      component.addPartidaMaterial();
+      render();
+      escribir('cantidad', '2x');
+      escribir('precioUnitario', '1a0.5', 'insertFromPaste');
+      render();
+      expect(campo('cantidad').value).toBe('2');
+      expect(campo('precioUnitario').value).toBe('10.5');
+      expect(component.partidasMaterial.at(0).value).toEqual(expect.objectContaining({ cantidad: '2', precioUnitario: '10.5' }));
+      expect(importes()).toEqual(['Importe: $21.00']);
+      expect(totales()).toEqual({ subtotal: '$21.00', iva: '$3.36', total: '$24.36' });
+    });
+
+    it('horas: "3h" + tarifa "1.0.0" → "3" y "1.00"; Importe: $3.00', async () => {
+      await setup();
+      openForm();
+      component.addPartidaHoras();
+      render();
+      escribir('horas', '3h');
+      escribir('tarifaHora', '1.0.0');
+      render();
+      expect(campo('horas').value).toBe('3');
+      expect(campo('tarifaHora').value).toBe('1.00');
+      expect(component.partidasHoras.at(0).value).toEqual(expect.objectContaining({ horas: '3', tarifaHora: '1.00' }));
+      expect(importes()).toEqual(['Importe: $3.00']);
+    });
+
+    it('PRESERVE: los campos de texto (proveedor, descripción) siguen aceptando letras', async () => {
+      await setup();
+      openForm();
+      component.addPartidaMaterial();
+      render();
+      escribir('proveedor', 'ACME 2');
+      escribir('descripcion', 'Tornillo 3x');
+      expect(component.ordenForm.value.proveedor).toBe('ACME 2');
+      expect(component.partidasMaterial.at(0).value.descripcion).toBe('Tornillo 3x');
+    });
+  });
+
   const ordenesListado = (): any[] => [
       {
         id: 1, folio: 'OC-2025-0001', tipo: 'MIXTA', proveedor: 'ACME', estatus: 'BORRADOR',

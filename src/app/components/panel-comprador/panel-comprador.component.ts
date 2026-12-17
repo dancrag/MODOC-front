@@ -8,6 +8,8 @@ import { OrdenService } from '../../services/orden.service';
 import { NotificationService } from '../../services/notification.service';
 import { Orden, TipoOrden, Unidad, EstadusOrden } from '../../models';
 import { calcularImporte, extraerPartidas } from '../../utils/importes';
+import { fechaLocalISO } from '../../utils/fechas';
+import { SoloDecimalDirective } from '../../directives/solo-decimal.directive';
 import { OrdenPartidasComponent } from '../orden-partidas/orden-partidas.component';
 
 const IVA_TASA = 0.16;
@@ -15,7 +17,7 @@ const IVA_TASA = 0.16;
 @Component({
   selector: 'app-panel-comprador',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, OrdenPartidasComponent],
+  imports: [CommonModule, ReactiveFormsModule, OrdenPartidasComponent, SoloDecimalDirective],
   templateUrl: './panel-comprador.component.html',
   styleUrls: ['./panel-comprador.component.css']
 })
@@ -42,8 +44,8 @@ export class PanelCompradorComponent implements OnInit {
 
   readonly ordenForm: FormGroup = this.fb.group({
     proveedor: ['', [Validators.required, Validators.maxLength(150)]],
-    fechaSolicitud: [new Date().toISOString().split('T')[0], Validators.required],
-    fechaRequerida: [new Date().toISOString().split('T')[0], Validators.required],
+    fechaSolicitud: [fechaLocalISO(), Validators.required],
+    fechaRequerida: [fechaLocalISO(), Validators.required],
     observaciones: ['', Validators.maxLength(500)],
     partidasMaterial: this.fb.array([]),
     partidasHoras: this.fb.array([])
@@ -199,8 +201,8 @@ export class PanelCompradorComponent implements OnInit {
         this.success.set(`✓ Orden creada exitosamente. Folio: ${orden.folio}. Tipo: ${orden.tipo}`);
         this.ordenForm.reset({
           proveedor: '',
-          fechaSolicitud: new Date().toISOString().split('T')[0],
-          fechaRequerida: new Date().toISOString().split('T')[0],
+          fechaSolicitud: fechaLocalISO(),
+          fechaRequerida: fechaLocalISO(),
           observaciones: ''
         });
         this.partidasMaterial.clear();
@@ -318,8 +320,8 @@ export class PanelCompradorComponent implements OnInit {
   private resetFormulario(): void {
     this.ordenForm.reset({
       proveedor: '',
-      fechaSolicitud: new Date().toISOString().split('T')[0],
-      fechaRequerida: new Date().toISOString().split('T')[0],
+      fechaSolicitud: fechaLocalISO(),
+      fechaRequerida: fechaLocalISO(),
       observaciones: ''
     });
     this.partidasMaterial.clear();
@@ -329,9 +331,10 @@ export class PanelCompradorComponent implements OnInit {
   }
 
   private toDateInput(fecha: Date | string | undefined): string {
-    if (!fecha) return new Date().toISOString().split('T')[0];
+    if (!fecha) return fechaLocalISO();
+    // Las fechas del backend ya vienen como YYYY-MM-DD: sin conversión de zona.
     if (typeof fecha === 'string') return fecha.split('T')[0];
-    return fecha.toISOString().split('T')[0];
+    return fechaLocalISO(fecha);
   }
 
   /**
