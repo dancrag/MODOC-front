@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, FormArray } from '@angular/forms';
@@ -37,8 +37,28 @@ export class PanelCompradorComponent implements OnInit {
 
   readonly loading = signal(false);
   readonly success = signal('');
+  /** Fuente de verdad de la visibilidad del modal del formulario. */
   readonly showForm = signal(false);
   readonly ordenEnEdicion = signal<Orden | null>(null);
+  /** Barra de confirmación "Hay cambios sin guardar" dentro del modal. */
+  readonly confirmarDescarte = signal(false);
+
+  private readonly ordenDialog = viewChild<ElementRef<HTMLDialogElement>>('ordenDialog');
+  /** Partidas agregadas/eliminadas desde que se abrió el modal (FormArray no marca dirty). */
+  private partidasModificadas = false;
+
+  constructor() {
+    // Sincroniza el <dialog> nativo con el signal showForm.
+    effect(() => {
+      const dialog = this.ordenDialog()?.nativeElement;
+      if (!dialog) return;
+      if (this.showForm()) {
+        if (!dialog.open) dialog.showModal();
+      } else if (dialog.open) {
+        dialog.close();
+      }
+    });
+  }
 
   readonly unidades = Object.values(Unidad);
 
@@ -136,6 +156,7 @@ export class PanelCompradorComponent implements OnInit {
       precioUnitario: ['', [Validators.required, Validators.pattern(/^\d+(\.\d{1,2})?$/)]]
     });
     this.partidasMaterial.push(partida);
+    this.partidasModificadas = true;
   }
 
   addPartidaHoras(): void {
@@ -146,14 +167,65 @@ export class PanelCompradorComponent implements OnInit {
       tarifaHora: ['', [Validators.required, Validators.pattern(/^\d+(\.\d{1,2})?$/)]]
     });
     this.partidasHoras.push(partida);
+    this.partidasModificadas = true;
   }
 
   removePartidaMaterial(index: number): void {
     this.partidasMaterial.removeAt(index);
+    this.partidasModificadas = true;
   }
 
   removePartidaHoras(index: number): void {
     this.partidasHoras.removeAt(index);
+    this.partidasModificadas = true;
+  }
+
+  /** Abre el modal con una orden nueva y vacía. */
+  abrirNuevaOrden(): void {
+    this.resetFormulario();
+    this.showForm.set(true);
+  }
+
+  private tieneCambiosSinGuardar(): boolean {
+    return this.ordenForm.dirty || this.partidasModificadas;
+  }
+
+  /** ✕, Cancelar, Esc y clic en el backdrop: pide confirmación si hay cambios. */
+  solicitarCierre(): void {
+    if (this.loading()) return;
+    if (this.tieneCambiosSinGuardar()) {
+      this.confirmarDescarte.set(true);
+      return;
+    }
+    this.resetFormulario();
+  }
+
+  seguirEditando(): void {
+    this.confirmarDescarte.set(false);
+  }
+
+  descartarCambios(): void {
+    this.resetFormulario();
+  }
+
+  /** Esc: el navegador cerraría el dialog; se previene y pasa por la misma lógica. */
+  onDialogCancel(event: Event): void {
+    event.preventDefault();
+    this.solicitarCierre();
+  }
+
+  /** Un clic cuyo target es el propio <dialog> cae en el backdrop. */
+  onDialogClick(event: MouseEvent): void {
+    if (event.target === this.ordenDialog()?.nativeElement) {
+      this.solicitarCierre();
+    }
+  }
+
+  /** Si el navegador cierra el dialog por su cuenta, se sincroniza el estado. */
+  onDialogClose(): void {
+    if (this.showForm()) {
+      this.resetFormulario();
+    }
   }
 
   onCreateOrden(): void {
@@ -199,15 +271,7 @@ export class PanelCompradorComponent implements OnInit {
     this.ordenService.createOrden(ordenData).subscribe({
       next: (orden) => {
         this.success.set(`✓ Orden creada exitosamente. Folio: ${orden.folio}. Tipo: ${orden.tipo}`);
-        this.ordenForm.reset({
-          proveedor: '',
-          fechaSolicitud: fechaLocalISO(),
-          fechaRequerida: fechaLocalISO(),
-          observaciones: ''
-        });
-        this.partidasMaterial.clear();
-        this.partidasHoras.clear();
-        this.showForm.set(false);
+        this.resetFormulario();
         this.loading.set(false);
         this.loadOrdenes();
       },
@@ -255,6 +319,10 @@ export class PanelCompradorComponent implements OnInit {
         tarifaHora: p.tarifaHora != null ? String(p.tarifaHora) : ''
       });
     }
+    // Cargar la orden no cuenta como cambio sin guardar.
+    this.ordenForm.markAsPristine();
+    this.partidasModificadas = false;
+    this.confirmarDescarte.set(false);
     this.showForm.set(true);
   }
 
@@ -326,6 +394,8 @@ export class PanelCompradorComponent implements OnInit {
     });
     this.partidasMaterial.clear();
     this.partidasHoras.clear();
+    this.partidasModificadas = false;
+    this.confirmarDescarte.set(false);
     this.ordenEnEdicion.set(null);
     this.showForm.set(false);
   }
