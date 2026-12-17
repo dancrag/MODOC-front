@@ -74,6 +74,39 @@ export interface FiltrosOrden {
   tipo?: TipoOrden;
 }
 
+/** S7: tipo de operación registrada en la bitácora. */
+export enum TipoOperacion {
+  CREACION = 'CREACION',
+  ENVIO = 'ENVIO',
+  APROBACION = 'APROBACION',
+  RECHAZO = 'RECHAZO',
+  CORRECCION = 'CORRECCION',
+  ELIMINACION = 'ELIMINACION'
+}
+
+/** S7: registro de auditoría de una operación sobre una orden. */
+export interface Bitacora {
+  id: number;
+  ordenId: number;
+  folio: string;
+  usuario: string;
+  email: string;
+  fechaActividad: string;
+  operacion: TipoOperacion;
+  estadoAnterior?: EstadusOrden;
+  estadoNuevo: EstadusOrden;
+  detalle?: string;
+}
+
+/** S8: filtros de la bitácora; las claves vacías no se envían. */
+export interface FiltrosBitacora {
+  folio?: string;
+  email?: string;
+  operacion?: TipoOperacion;
+  fechaDesde?: string;
+  fechaHasta?: string;
+}
+
 export interface User {
   id: string;
   nombre: string;
