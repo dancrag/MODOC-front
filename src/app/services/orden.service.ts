@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { Observable, map } from 'rxjs';
 import { FiltrosOrden, Orden, Pagina } from '../models';
+import { nombreArchivoDesdeContentDisposition } from '../utils/descarga';
 
 @Injectable({
   providedIn: 'root'
@@ -22,6 +23,25 @@ export class OrdenService {
     if (filtros.estatus) params = params.set('estatus', filtros.estatus);
     if (filtros.tipo) params = params.set('tipo', filtros.tipo);
     return this.http.get<Pagina<Orden>>(this.apiUrl, { params });
+  }
+
+  /**
+   * S27: descarga el PDF de una orden APROBADA (GET /api/ordenes/{id}/pdf).
+   * El nombre sale de Content-Disposition; si el navegador no la expone (CORS)
+   * se usa nombreRespaldo y, en último caso, orden-<id>.pdf.
+   */
+  descargarPdf(id: number, nombreRespaldo?: string): Observable<{ blob: Blob; nombreArchivo: string }> {
+    return this.http
+      .get(`${this.apiUrl}/${id}/pdf`, { responseType: 'blob', observe: 'response' })
+      .pipe(
+        map(res => ({
+          blob: res.body ?? new Blob([], { type: 'application/pdf' }),
+          nombreArchivo:
+            nombreArchivoDesdeContentDisposition(res.headers.get('Content-Disposition')) ??
+            nombreRespaldo ??
+            `orden-${id}.pdf`
+        }))
+      );
   }
 
   /**

@@ -53,6 +53,9 @@ export interface Orden {
   iva?: number;
   total?: number;
   motivoRechazo?: string;
+  /** S26: datos de aprobación (opcionales; las aprobadas antes no los tienen). */
+  fechaAprobacion?: string;
+  usuarioAprobacion?: string;
 }
 
 /** Página de resultados del backend (page es 0-based). */

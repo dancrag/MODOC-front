@@ -76,6 +76,31 @@ describe('ErrorInterceptor (S20)', () => {
     expect(res.err.details).toEqual([]);
   });
 
+  describe('cuerpo de error en Blob (peticiones responseType blob, S27)', () => {
+    function capturarBlob(): Promise<any> {
+      return new Promise(resolve => http.get(URL, { responseType: 'blob' }).subscribe({ error: resolve }));
+    }
+
+    it('Blob con JSON del backend → ApiError con message y details del backend', async () => {
+      const body: ApiError = {
+        timestamp: '2025-01-15T10:00:00Z', status: 409, error: 'Conflict',
+        message: 'Solo se pueden exportar órdenes APROBADAS', path: '/api/ordenes/1/pdf', details: ['estatus: ENVIADA']
+      };
+      const err = capturarBlob();
+      ctrl.expectOne(URL).flush(new Blob([JSON.stringify(body)], { type: 'application/json' }), { status: 409, statusText: 'Conflict' });
+      expect(await err).toEqual(body);
+    });
+
+    it('Blob no JSON → mensaje propio por status', async () => {
+      const err = capturarBlob();
+      ctrl.expectOne(URL).flush(new Blob(['<html>boom</html>'], { type: 'text/html' }), { status: 404, statusText: 'Not Found' });
+      expect(await err).toEqual({
+        timestamp: expect.any(String), status: 404, error: 'Not Found',
+        message: 'Recurso no encontrado', path: '/api/ordenes', details: []
+      });
+    });
+  });
+
   it('PRESERVE: las respuestas exitosas pasan sin cambios', () => {
     let data: any;
     http.get(URL).subscribe(d => (data = d));
