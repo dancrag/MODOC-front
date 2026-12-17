@@ -71,6 +71,36 @@ export function normalizarErrorHttp(err: HttpErrorResponse): ApiError {
   };
 }
 
+function leerTextoBlob(blob: Blob): Promise<string> {
+  if (typeof blob.text === 'function') return blob.text();
+  return new Promise((resolve, reject) => {
+    const lector = new FileReader();
+    lector.onload = () => resolve(String(lector.result ?? ''));
+    lector.onerror = () => reject(lector.error);
+    lector.readAsText(blob);
+  });
+}
+
+/**
+ * S27: en peticiones con responseType 'blob' el cuerpo de error llega como Blob.
+ * Se lee su texto y se normaliza igual que un cuerpo JSON/texto (S20).
+ */
+export async function normalizarErrorHttpBlob(err: HttpErrorResponse): Promise<ApiError> {
+  if (!(err.error instanceof Blob)) return normalizarErrorHttp(err);
+  try {
+    const texto = await leerTextoBlob(err.error);
+    return normalizarErrorHttp(new HttpErrorResponse({
+      error: texto,
+      headers: err.headers,
+      status: err.status,
+      statusText: err.statusText,
+      url: err.url ?? undefined
+    }));
+  } catch {
+    return normalizarErrorHttp(err);
+  }
+}
+
 export function isApiError(value: unknown): value is ApiError {
   if (!value || typeof value !== 'object') return false;
   const v = value as Record<string, unknown>;

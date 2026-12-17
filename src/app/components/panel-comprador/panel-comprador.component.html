@@ -376,6 +376,21 @@
           </button>
         </div>
 
+        <!-- APROBACIÓN Y EXPORTAR PDF (solo APROBADA) -->
+        <p class="aprobacion" *ngIf="orden.estatus === 'APROBADA' && orden.usuarioAprobacion && orden.fechaAprobacion">
+          Aprobada por {{ orden.usuarioAprobacion }} el {{ orden.fechaAprobacion | date: 'dd/MM/yyyy' }}
+        </p>
+        <div class="orden-actions" *ngIf="orden.estatus === 'APROBADA'">
+          <button
+            type="button"
+            (click)="onExportarPdf(orden)"
+            [disabled]="exportando(orden.id)"
+            class="btn btn-secondary btn-pdf"
+          >
+            {{ exportando(orden.id) ? 'Generando...' : '📄 Exportar PDF' }}
+          </button>
+        </div>
+
         <!-- CORREGIR (solo RECHAZADA) -->
         <div class="orden-actions" *ngIf="orden.estatus === 'RECHAZADA'">
           <button

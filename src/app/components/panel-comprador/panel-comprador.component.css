@@ -571,3 +571,10 @@
     gap: 10px;
   }
 }
+
+/* S27: exportar PDF y datos de aprobación */
+.aprobacion {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  color: #555;
+}
