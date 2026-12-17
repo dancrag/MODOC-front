@@ -8,6 +8,29 @@ import { OrdenService } from '../../services/orden.service';
 import { NotificationService } from '../../services/notification.service';
 import { ApiError } from '../../models/api-error';
 
+// jsdom no implementa showModal/close de <dialog>: polyfill mínimo para las pruebas.
+function polyfillDialog(): void {
+  const proto = HTMLDialogElement.prototype as any;
+  if (!Object.getOwnPropertyDescriptor(proto, 'open')) {
+    Object.defineProperty(proto, 'open', {
+      configurable: true,
+      get(this: HTMLDialogElement) { return this.hasAttribute('open'); },
+      set(this: HTMLDialogElement, v: boolean) { v ? this.setAttribute('open', '') : this.removeAttribute('open'); }
+    });
+  }
+  if (typeof proto.showModal !== 'function') {
+    proto.showModal = function (this: HTMLDialogElement) { this.setAttribute('open', ''); };
+  }
+  if (typeof proto.close !== 'function') {
+    proto.close = function (this: HTMLDialogElement) {
+      if (!this.hasAttribute('open')) return;
+      this.removeAttribute('open');
+      this.dispatchEvent(new Event('close'));
+    };
+  }
+}
+polyfillDialog();
+
 describe('PanelCompradorComponent — importes y subtotal', () => {
   let fixture: ComponentFixture<PanelCompradorComponent>;
   let component: PanelCompradorComponent;
@@ -388,8 +411,239 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
 
     component.showForm.set(true);
     fixture.detectChanges(); // sin markForCheck
-    expect(el.querySelector('.form-section')).not.toBeNull();
+    expect(el.querySelector('dialog.orden-dialog')?.hasAttribute('open')).toBe(true);
     expect(importes()).toEqual(['Importe: $300.00']);
+  });
+
+  describe('Formulario en <dialog> modal', () => {
+    const borrador = (): any => ({
+      id: 7, folio: 'OC-2025-0007', tipo: 'COMPRA', proveedor: 'ACME', estatus: 'BORRADOR',
+      fechaSolicitud: '2025-01-15', fechaRequerida: '2025-01-20', observaciones: 'Urgente',
+      partidasMaterial: [{ descripcion: 'Tornillo', cantidad: 2, unidad: 'PZA', precioUnitario: 10.5 }],
+      partidasHoras: [], subtotal: 21, iva: 3.36, total: 24.36
+    });
+
+    const dialog = () => el.querySelector('dialog.orden-dialog') as HTMLDialogElement;
+    const abierto = () => dialog().hasAttribute('open');
+    const titulo = () => dialog().querySelector('h2')?.textContent?.trim();
+    const confirmacion = () => dialog().querySelector('.confirmar-descarte');
+    const botonPorTexto = (root: ParentNode, texto: string) =>
+      Array.from(root.querySelectorAll('button')).find(b => b.textContent!.trim() === texto) as HTMLButtonElement;
+    const valorCampo = (n: string) => (dialog().querySelector(`[formControlName="${n}"]`) as HTMLInputElement).value;
+
+    function click(btn: HTMLElement): void {
+      btn.click();
+      render();
+    }
+    function abrirNueva(): void {
+      click(botonPorTexto(el, '✚ Nueva Orden de Compra'));
+    }
+    function editarPrimera(): void {
+      click(botonPorTexto(el.querySelector('.orden-card')!, '✎ Editar'));
+    }
+    function escribirProveedor(valor: string): void {
+      const input = dialog().querySelector('input[formControlName="proveedor"]') as HTMLInputElement;
+      input.value = valor;
+      input.dispatchEvent(new Event('input'));
+      render();
+    }
+    const cerrarX = () => click(dialog().querySelector('button[aria-label="Cerrar"]') as HTMLButtonElement);
+    const cancelar = () => click(botonPorTexto(dialog(), 'Cancelar'));
+    const esc = () => {
+      const ev = new Event('cancel', { cancelable: true });
+      dialog().dispatchEvent(ev);
+      render();
+      return ev;
+    };
+    const backdrop = () => {
+      dialog().dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      render();
+    };
+
+    it('estructura: dialog cerrado al inicio, aria-labelledby al título, sin .form-section', async () => {
+      await setup();
+      render();
+      expect(dialog()).not.toBeNull();
+      expect(abierto()).toBe(false);
+      const id = dialog().getAttribute('aria-labelledby');
+      expect(id).toBeTruthy();
+      expect(dialog().querySelector(`#${id}`)?.tagName).toBe('H2');
+      expect(el.querySelector('.form-section')).toBeNull();
+    });
+
+    it('"✚ Nueva Orden de Compra" abre el dialog vacío con título "Nueva Orden" y no cambia a "✕ Cancelar"', async () => {
+      await setup();
+      render();
+      abrirNueva();
+      expect(abierto()).toBe(true);
+      expect(titulo()).toBe('Nueva Orden');
+      expect(valorCampo('proveedor')).toBe('');
+      expect(dialog().querySelectorAll('.partida-card').length).toBe(0);
+      expect(botonPorTexto(el, '✚ Nueva Orden de Compra')).toBeTruthy();
+      expect(botonPorTexto(el, '✕ Cancelar')).toBeUndefined();
+      expect(botonPorTexto(dialog(), '✓ Crear Orden')).toBeTruthy();
+    });
+
+    it('"Nueva" tras editar abre vacío', async () => {
+      await setup([borrador()]);
+      render();
+      editarPrimera();
+      cancelar();
+      abrirNueva();
+      expect(titulo()).toBe('Nueva Orden');
+      expect(valorCampo('proveedor')).toBe('');
+      expect(component.ordenEnEdicion()).toBeNull();
+    });
+
+    it('"Editar" abre el dialog con los datos y título "Editar Orden"', async () => {
+      await setup([borrador()]);
+      render();
+      editarPrimera();
+      expect(abierto()).toBe(true);
+      expect(titulo()).toBe('Editar Orden');
+      expect(valorCampo('proveedor')).toBe('ACME');
+      expect(valorCampo('observaciones')).toBe('Urgente');
+      expect(dialog().querySelectorAll('.partida-card').length).toBe(1);
+      expect(botonPorTexto(dialog(), '✓ Guardar Cambios')).toBeTruthy();
+    });
+
+    for (const [nombre, cerrar] of [['✕', cerrarX], ['Cancelar', cancelar], ['Esc', esc], ['clic en backdrop', backdrop]] as const) {
+      it(`${nombre} sin cambios cierra de inmediato y resetea`, async () => {
+        await setup();
+        render();
+        abrirNueva();
+        cerrar();
+        expect(abierto()).toBe(false);
+        expect(component.showForm()).toBe(false);
+        expect(confirmacion()).toBeNull();
+      });
+
+      it(`${nombre} con cambios muestra la confirmación; "Seguir editando" la oculta y conserva datos`, async () => {
+        await setup();
+        render();
+        abrirNueva();
+        escribirProveedor('ACME');
+        cerrar();
+        expect(abierto()).toBe(true);
+        expect(confirmacion()?.textContent).toContain('Hay cambios sin guardar. ¿Descartarlos?');
+        click(botonPorTexto(confirmacion()!, 'Seguir editando'));
+        expect(confirmacion()).toBeNull();
+        expect(abierto()).toBe(true);
+        expect(valorCampo('proveedor')).toBe('ACME');
+      });
+
+      it(`${nombre} con cambios → "Descartar cambios" cierra y resetea`, async () => {
+        await setup();
+        render();
+        abrirNueva();
+        escribirProveedor('ACME');
+        cerrar();
+        click(botonPorTexto(confirmacion()!, 'Descartar cambios'));
+        expect(abierto()).toBe(false);
+        expect(component.showForm()).toBe(false);
+        expect(component.ordenForm.value.proveedor).toBe('');
+        expect(component.ordenForm.dirty).toBe(false);
+        abrirNueva();
+        expect(confirmacion()).toBeNull();
+        expect(valorCampo('proveedor')).toBe('');
+      });
+    }
+
+    it('Esc: el evento cancel se previene (lo gestiona el componente)', async () => {
+      await setup();
+      render();
+      abrirNueva();
+      escribirProveedor('ACME');
+      expect(esc().defaultPrevented).toBe(true);
+    });
+
+    it('clic dentro del contenido (no en el backdrop) no cierra', async () => {
+      await setup();
+      render();
+      abrirNueva();
+      click(dialog().querySelector('h2') as HTMLElement);
+      expect(abierto()).toBe(true);
+    });
+
+    it('agregar una partida cuenta como cambio sin guardar', async () => {
+      await setup();
+      render();
+      abrirNueva();
+      click(botonPorTexto(dialog(), '✚ Agregar Material'));
+      cerrarX();
+      expect(abierto()).toBe(true);
+      expect(confirmacion()).not.toBeNull();
+    });
+
+    it('eliminar una partida al editar cuenta como cambio sin guardar', async () => {
+      await setup([borrador()]);
+      render();
+      editarPrimera();
+      click(botonPorTexto(dialog(), '✕ Eliminar'));
+      cancelar();
+      expect(abierto()).toBe(true);
+      expect(confirmacion()).not.toBeNull();
+    });
+
+    it('editar y cerrar sin tocar nada cierra sin confirmación', async () => {
+      await setup([borrador()]);
+      render();
+      editarPrimera();
+      expect(component.ordenForm.dirty).toBe(false);
+      cerrarX();
+      expect(abierto()).toBe(false);
+      expect(confirmacion()).toBeNull();
+      expect(component.ordenEnEdicion()).toBeNull();
+    });
+
+    it('crear con éxito cierra el modal, resetea y muestra la alerta de éxito', async () => {
+      await setup();
+      ordenService.createOrden.mockReturnValue(of({ folio: 'OC-2025-0001', tipo: 'COMPRA' }));
+      render();
+      abrirNueva();
+      escribirProveedor('ACME');
+      addMaterial('2', '10.50');
+      render();
+      click(botonPorTexto(dialog(), '✓ Crear Orden'));
+      expect(ordenService.createOrden).toHaveBeenCalledTimes(1);
+      expect(abierto()).toBe(false);
+      expect(component.ordenForm.value.proveedor).toBe('');
+      expect(component.partidasMaterial.length).toBe(0);
+      expect(el.querySelector('.alert-success')?.textContent).toContain('Orden creada exitosamente. Folio: OC-2025-0001');
+    });
+
+    it('actualizar con éxito cierra el modal y muestra la alerta de éxito', async () => {
+      await setup([borrador()]);
+      ordenService.actualizarOrden.mockReturnValue(of({ folio: 'OC-2025-0007' }));
+      render();
+      editarPrimera();
+      click(botonPorTexto(dialog(), '✓ Guardar Cambios'));
+      expect(ordenService.actualizarOrden).toHaveBeenCalledTimes(1);
+      expect(abierto()).toBe(false);
+      expect(component.ordenEnEdicion()).toBeNull();
+      expect(el.querySelector('.alert-success')?.textContent).toContain('Orden OC-2025-0007 actualizada exitosamente.');
+    });
+
+    it('error HTTP al crear: el modal sigue abierto con los datos y aparece el toast', async () => {
+      await setup();
+      const notifications = TestBed.inject(NotificationService);
+      ordenService.createOrden.mockReturnValue(throwError(() => ({
+        timestamp: '', status: 500, error: 'X', message: 'Error interno del servidor', path: '/api/ordenes', details: []
+      })));
+      render();
+      abrirNueva();
+      escribirProveedor('ACME');
+      addMaterial('2', '10.50');
+      render();
+      click(botonPorTexto(dialog(), '✓ Crear Orden'));
+      expect(abierto()).toBe(true);
+      expect(valorCampo('proveedor')).toBe('ACME');
+      expect(component.partidasMaterial.length).toBe(1);
+      expect(notifications.notificaciones()[0]).toEqual(expect.objectContaining({
+        tipo: 'error', titulo: 'Error al crear la orden', mensaje: 'Error interno del servidor'
+      }));
+      expect(el.querySelector('.alert-success')).toBeNull();
+    });
   });
 
   describe('S21: errores como toast', () => {
