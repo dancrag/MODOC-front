@@ -10,12 +10,32 @@
     </div>
   </div>
 
+  <!-- TABS (S6) -->
+  <nav class="tabs" role="tablist">
+    <button
+      type="button"
+      role="tab"
+      class="tab"
+      [class.tab-activo]="tabActivo() === 'ordenes'"
+      [attr.aria-selected]="tabActivo() === 'ordenes'"
+      (click)="seleccionarTab('ordenes')"
+    >Órdenes</button>
+    <button
+      type="button"
+      role="tab"
+      class="tab"
+      [class.tab-activo]="tabActivo() === 'bitacora'"
+      [attr.aria-selected]="tabActivo() === 'bitacora'"
+      (click)="seleccionarTab('bitacora')"
+    >Bitácora</button>
+  </nav>
+
   <div class="container">
     <!-- ALERTS -->
     <div *ngIf="success()" class="alert alert-success">{{ success() }}</div>
 
     <!-- ÓRDENES (paginadas y filtradas en el backend; estado ENVIADA por defecto) -->
-    <div class="ordenes-section">
+    <div class="ordenes-section" *ngIf="tabActivo() === 'ordenes'">
       <h2>Órdenes de Compra</h2>
 
       <app-filtros-ordenes [filtros]="filtros()" (filtrosChange)="onFiltrosChange($event)"></app-filtros-ordenes>
@@ -97,6 +117,97 @@
         [totalPages]="pagina()?.totalPages ?? 0"
         (pageChange)="onPaginaChange($event)"
         (sizeChange)="onSizeChange($event)"
+      ></app-paginador>
+    </div>
+
+    <!-- BITÁCORA (S9) -->
+    <div class="bitacora-section" *ngIf="tabActivo() === 'bitacora'">
+      <h2>Bitácora de Operaciones</h2>
+
+      <div class="bitacora-filtros">
+        <label class="filtro">
+          <span>Folio</span>
+          <input
+            type="text"
+            class="input"
+            placeholder="Buscar folio..."
+            [value]="filtrosBitacora().folio ?? ''"
+            (change)="onFiltroBitacoraChange('folio', $any($event.target).value)"
+          />
+        </label>
+        <label class="filtro">
+          <span>Desde</span>
+          <input
+            type="date"
+            class="input"
+            [value]="filtrosBitacora().fechaDesde ?? ''"
+            (change)="onFiltroBitacoraChange('fechaDesde', $any($event.target).value)"
+          />
+        </label>
+        <label class="filtro">
+          <span>Hasta</span>
+          <input
+            type="date"
+            class="input"
+            [value]="filtrosBitacora().fechaHasta ?? ''"
+            (change)="onFiltroBitacoraChange('fechaHasta', $any($event.target).value)"
+          />
+        </label>
+        <button type="button" class="btn btn-secondary" (click)="limpiarFiltrosBitacora()">Limpiar</button>
+      </div>
+
+      <div *ngIf="!cargandoBitacora() && registrosBitacora().length === 0" class="empty-state">
+        <p>No hay registros en la bitácora que coincidan con los filtros</p>
+      </div>
+
+      <div class="tabla-wrapper" *ngIf="registrosBitacora().length > 0">
+        <table class="tabla-bitacora">
+          <thead>
+            <tr>
+              <th>Fecha</th>
+              <th>Folio</th>
+              <th>Usuario</th>
+              <th>Operación</th>
+              <th>Transición</th>
+              <th>Detalle</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let registro of registrosBitacora()">
+              <td class="nowrap">{{ registro.fechaActividad | date: 'dd/MM/yyyy HH:mm' }}</td>
+              <td>
+                <button
+                  type="button"
+                  class="folio-link"
+                  title="Copiar folio"
+                  (click)="copiarFolio(registro.folio)"
+                >{{ registro.folio }}</button>
+              </td>
+              <td>
+                <div>{{ registro.usuario }}</div>
+                <small class="text-muted">{{ registro.email }}</small>
+              </td>
+              <td>
+                <span class="operacion" [class]="'operacion op-' + registro.operacion.toLowerCase()">{{ registro.operacion }}</span>
+              </td>
+              <td class="nowrap">
+                <span *ngIf="registro.estadoAnterior; else sinAnterior">{{ registro.estadoAnterior }}</span>
+                <ng-template #sinAnterior><span class="text-muted">—</span></ng-template>
+                → {{ registro.estadoNuevo }}
+              </td>
+              <td>{{ registro.detalle || '' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <app-paginador
+        [page]="pageBitacora()"
+        [size]="sizeBitacora()"
+        [totalElements]="paginaBitacora()?.totalElements ?? 0"
+        [totalPages]="paginaBitacora()?.totalPages ?? 0"
+        (pageChange)="onPaginaBitacoraChange($event)"
+        (sizeChange)="onSizeBitacoraChange($event)"
       ></app-paginador>
     </div>
 

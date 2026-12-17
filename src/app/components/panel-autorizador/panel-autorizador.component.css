@@ -419,3 +419,136 @@
   font-size: 0.85rem;
   color: #555;
 }
+
+/* S6: tabs del panel */
+.tabs {
+  display: flex;
+  gap: 4px;
+  background: white;
+  border-bottom: 1px solid #e1e4e8;
+  padding: 0 40px;
+}
+
+.tab {
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  padding: 14px 20px;
+  font-size: 15px;
+  font-weight: 500;
+  color: #666;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s;
+}
+
+.tab:hover {
+  color: #333;
+}
+
+.tab.tab-activo {
+  color: #667eea;
+  border-bottom-color: #667eea;
+}
+
+/* S9: bitácora */
+.bitacora-section h2 {
+  margin: 0 0 20px 0;
+  color: #333;
+}
+
+.bitacora-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.bitacora-filtros .filtro {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: #555;
+}
+
+.tabla-wrapper {
+  overflow-x: auto;
+  background: white;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  margin-bottom: 20px;
+}
+
+.tabla-bitacora {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.tabla-bitacora th,
+.tabla-bitacora td {
+  padding: 12px 16px;
+  text-align: left;
+  border-bottom: 1px solid #eef0f3;
+  vertical-align: top;
+}
+
+.tabla-bitacora th {
+  background: #f8f9fb;
+  color: #555;
+  font-weight: 600;
+}
+
+.tabla-bitacora tbody tr:hover {
+  background: #fafbfc;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.folio-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #667eea;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.folio-link:hover {
+  text-decoration: underline;
+}
+
+.operacion {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #eef0f3;
+  color: #555;
+}
+
+.operacion.op-aprobacion {
+  background: #e6f7ea;
+  color: #2e7d32;
+}
+
+.operacion.op-rechazo,
+.operacion.op-eliminacion {
+  background: #fdecea;
+  color: #c62828;
+}
+
+.operacion.op-envio {
+  background: #e8f0fe;
+  color: #1a56db;
+}
+
+@media (max-width: 768px) {
+  .tabs {
+    padding: 0 20px;
+  }
+}
