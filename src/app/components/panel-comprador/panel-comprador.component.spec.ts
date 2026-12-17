@@ -1,10 +1,12 @@
 import { signal } from '@angular/core';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { PanelCompradorComponent } from './panel-comprador.component';
 import { AuthService } from '../../services/auth.service';
 import { OrdenService } from '../../services/orden.service';
+import { NotificationService } from '../../services/notification.service';
+import { ApiError } from '../../models/api-error';
 
 describe('PanelCompradorComponent — importes y subtotal', () => {
   let fixture: ComponentFixture<PanelCompradorComponent>;
@@ -261,5 +263,106 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
     fixture.detectChanges(); // sin markForCheck
     expect(el.querySelector('.form-section')).not.toBeNull();
     expect(importes()).toEqual(['Importe: $300.00']);
+  });
+
+  describe('S21: errores como toast', () => {
+    const apiError = (status: number, message: string, details: string[] = []): ApiError => ({
+      timestamp: '2025-01-15T10:00:00Z', status, error: 'X', message, path: '/api/ordenes', details
+    });
+    let notifications: NotificationService;
+    const borrador: any = {
+      id: 7, folio: 'OC-2025-0007', tipo: 'COMPRA', proveedor: 'ACME', estatus: 'BORRADOR',
+      fechaSolicitud: '2025-01-15', fechaRequerida: '2025-01-20',
+      partidasMaterial: [{ descripcion: 'Tornillo', cantidad: 2, unidad: 'PZA', precioUnitario: 10.5 }],
+      partidasHoras: []
+    };
+
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+    });
+
+    async function setupToast(): Promise<void> {
+      await setup();
+      notifications = TestBed.inject(NotificationService);
+    }
+
+    function unicoToast() {
+      const lista = notifications.notificaciones();
+      expect(lista.length).toBe(1);
+      return lista[0];
+    }
+
+    it('un fallo al cargar las órdenes muestra el toast "Error al cargar las órdenes"', async () => {
+      await setupToast();
+      ordenService.getOrdenes.mockReturnValue(throwError(() => apiError(0, 'No se pudo conectar con el servidor')));
+      component.loadOrdenes();
+      expect(unicoToast()).toEqual(expect.objectContaining({
+        tipo: 'error', titulo: 'Error al cargar las órdenes', mensaje: 'No se pudo conectar con el servidor'
+      }));
+      expect(component.ordenes()).toEqual([]);
+    });
+
+    it('crear: error HTTP → toast con título de la acción, message y details; sin alerta en página', async () => {
+      await setupToast();
+      ordenService.createOrden.mockReturnValue(throwError(() => apiError(400, 'Datos inválidos', ['proveedor: es obligatorio'])));
+      component.ordenForm.patchValue({ proveedor: 'ACME' });
+      addMaterial('2', '10.50');
+      component.onCreateOrden();
+      render();
+      expect(unicoToast()).toEqual(expect.objectContaining({
+        tipo: 'error', titulo: 'Error al crear la orden', mensaje: 'Datos inválidos', detalles: ['proveedor: es obligatorio']
+      }));
+      expect(component.loading()).toBe(false);
+      expect(el.querySelector('.alert-error')).toBeNull();
+    });
+
+    it('crear sin partidas → toast "Debe agregar al menos una partida (material u horas)"', async () => {
+      await setupToast();
+      component.ordenForm.patchValue({ proveedor: 'ACME' });
+      component.onCreateOrden();
+      expect(unicoToast()).toEqual(expect.objectContaining({
+        tipo: 'error', titulo: 'Debe agregar al menos una partida (material u horas)', detalles: []
+      }));
+      expect(ordenService.createOrden).not.toHaveBeenCalled();
+    });
+
+    it('crear con formulario inválido → toast "Por favor completa todos los campos requeridos"', async () => {
+      await setupToast();
+      addMaterial('2', '10.50');
+      component.onCreateOrden(); // proveedor vacío
+      expect(unicoToast().titulo).toBe('Por favor completa todos los campos requeridos');
+      expect(ordenService.createOrden).not.toHaveBeenCalled();
+    });
+
+    it('actualizar: error HTTP → toast "Error al actualizar la orden"', async () => {
+      await setupToast();
+      ordenService.actualizarOrden.mockReturnValue(throwError(() => apiError(409, 'Solo se editan órdenes en BORRADOR')));
+      component.onEditar(borrador);
+      component.onGuardarEdicion();
+      expect(unicoToast()).toEqual(expect.objectContaining({
+        titulo: 'Error al actualizar la orden', mensaje: 'Solo se editan órdenes en BORRADOR'
+      }));
+    });
+
+    it('enviar: error HTTP → toast "Error al enviar la orden"', async () => {
+      await setupToast();
+      ordenService.enviarOrden.mockReturnValue(throwError(() => apiError(500, 'Error interno del servidor')));
+      component.onEnviar(borrador);
+      expect(unicoToast()).toEqual(expect.objectContaining({
+        titulo: 'Error al enviar la orden', mensaje: 'Error interno del servidor'
+      }));
+      expect(component.loading()).toBe(false);
+    });
+
+    it('corregir: error HTTP → toast "Error al corregir la orden"', async () => {
+      await setupToast();
+      ordenService.corregirOrden.mockReturnValue(throwError(() => apiError(404, 'Orden no encontrada')));
+      component.onCorregir({ ...borrador, estatus: 'RECHAZADA' });
+      expect(unicoToast()).toEqual(expect.objectContaining({
+        titulo: 'Error al corregir la orden', mensaje: 'Orden no encontrada'
+      }));
+    });
   });
 });

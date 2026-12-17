@@ -61,3 +61,5 @@ export interface User {
   email: string;
   roles: string[];
 }
+
+export type { ApiError } from './api-error';

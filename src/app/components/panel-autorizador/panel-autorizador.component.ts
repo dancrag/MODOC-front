@@ -4,6 +4,7 @@ import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angula
 import { Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { OrdenService } from '../../services/orden.service';
+import { NotificationService } from '../../services/notification.service';
 import { Orden } from '../../models';
 import { OrdenPartidasComponent } from '../orden-partidas/orden-partidas.component';
 
@@ -19,11 +20,11 @@ export class PanelAutorizadorComponent implements OnInit {
   private readonly ordenService = inject(OrdenService);
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
+  private readonly notifications = inject(NotificationService);
 
   readonly currentUser = this.authService.currentUser;
   readonly ordenes = signal<Orden[]>([]);
   readonly loading = signal(false);
-  readonly error = signal('');
   readonly success = signal('');
   readonly showRejectForm = signal(false);
   readonly selectedOrdenId = signal<number | null>(null);
@@ -53,7 +54,7 @@ export class PanelAutorizadorComponent implements OnInit {
         console.log('✅ Órdenes ENVIADA cargadas:', this.ordenes());
       },
       error: (err) => {
-        console.error('❌ Error cargando órdenes:', err);
+        this.notifications.errorHttp('Error al cargar las órdenes', err);
         this.ordenes.set([]);
       }
     });
@@ -66,7 +67,6 @@ export class PanelAutorizadorComponent implements OnInit {
     if (!orden.id) return;
 
     this.loading.set(true);
-    this.error.set('');
     this.success.set('');
 
     this.ordenService.aprobarOrden(orden.id).subscribe({
@@ -79,8 +79,7 @@ export class PanelAutorizadorComponent implements OnInit {
       },
       error: (err) => {
         this.loading.set(false);
-        this.error.set('Error al aprobar la orden. Intenta de nuevo.');
-        console.error('Error:', err);
+        this.notifications.errorHttp('Error al aprobar la orden', err);
       }
     });
   }
@@ -100,12 +99,11 @@ export class PanelAutorizadorComponent implements OnInit {
   onRechazar(): void {
     const ordenId = this.selectedOrdenId();
     if (!this.rejectForm.valid || !ordenId) {
-      this.error.set('Por favor ingresa un motivo');
+      this.notifications.error('Por favor ingresa un motivo');
       return;
     }
 
     this.loading.set(true);
-    this.error.set('');
     this.success.set('');
     const motivo = this.rejectForm.get('motivo')?.value;
 
@@ -121,8 +119,7 @@ export class PanelAutorizadorComponent implements OnInit {
       },
       error: (err) => {
         this.loading.set(false);
-        this.error.set('Error al rechazar la orden. Intenta de nuevo.');
-        console.error('Error:', err);
+        this.notifications.errorHttp('Error al rechazar la orden', err);
       }
     });
   }

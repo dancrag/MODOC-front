@@ -3,6 +3,7 @@ import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angula
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { AuthService } from '../../services/auth.service';
+import { NotificationService } from '../../services/notification.service';
 
 @Component({
   selector: 'app-login',
@@ -15,10 +16,10 @@ export class LoginComponent {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly notifications = inject(NotificationService);
 
   readonly isLoginMode = signal(true);
   readonly loading = signal(false);
-  readonly error = signal('');
   readonly success = signal('');
 
   readonly loginForm: FormGroup = this.fb.group({
@@ -35,14 +36,12 @@ export class LoginComponent {
 
   toggleMode(): void {
     this.isLoginMode.update(v => !v);
-    this.error.set('');
     this.success.set('');
   }
 
   onLogin(): void {
     if (this.loginForm.valid) {
       this.loading.set(true);
-      this.error.set('');
       const { usuario, password } = this.loginForm.value;
 
       // No asumimos el rol, dejamos que el backend lo determine
@@ -63,8 +62,7 @@ export class LoginComponent {
         },
         error: (err) => {
           this.loading.set(false);
-          this.error.set('Usuario o contraseña incorrectos');
-          console.error(err);
+          this.notifications.errorHttp('Usuario o contraseña incorrectos', err);
         }
       });
     }
@@ -73,7 +71,6 @@ export class LoginComponent {
   onRegister(): void {
     if (this.registerForm.valid) {
       this.loading.set(true);
-      this.error.set('');
       const { usuario, email, password, rol } = this.registerForm.value;
 
       // El usuario se guarda en la base de datos del backend y luego inicia sesión
@@ -89,15 +86,14 @@ export class LoginComponent {
           this.loading.set(false);
           if (err?.etapa === 'login') {
             // El usuario ya quedó registrado; solo falló el inicio de sesión automático
-            this.error.set('');
             this.success.set('Registro exitoso. Inicia sesión');
             this.isLoginMode.set(true);
             this.loginForm.patchValue({ usuario });
             return;
           }
-          this.error.set(err?.status === 409
+          this.notifications.errorHttp(err?.status === 409
             ? 'El usuario ya existe. Elige otro nombre de usuario.'
-            : 'Error en el registro. Intenta de nuevo.');
+            : 'Error en el registro', err);
         }
       });
     }
