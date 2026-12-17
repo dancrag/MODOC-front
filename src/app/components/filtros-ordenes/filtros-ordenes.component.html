@@ -1,0 +1,32 @@
+<div class="filtros" role="search" aria-label="Filtros de órdenes">
+  <div class="filtro">
+    <label for="filtro-proveedor">Proveedor</label>
+    <input
+      id="filtro-proveedor"
+      type="search"
+      class="filtro-control"
+      placeholder="Buscar proveedor..."
+      maxlength="150"
+      [value]="estado().proveedor ?? ''"
+      (input)="onProveedorInput($any($event.target).value)"
+    />
+  </div>
+  <div class="filtro">
+    <label for="filtro-estatus">Estado</label>
+    <select id="filtro-estatus" class="filtro-control" (change)="onEstatusChange($any($event.target).value)">
+      <option value="" [selected]="!estado().estatus">Todos</option>
+      @for (e of estados; track e) {
+        <option [value]="e" [selected]="estado().estatus === e">{{ e }}</option>
+      }
+    </select>
+  </div>
+  <div class="filtro">
+    <label for="filtro-tipo">Tipo</label>
+    <select id="filtro-tipo" class="filtro-control" (change)="onTipoChange($any($event.target).value)">
+      <option value="" [selected]="!estado().tipo">Todos</option>
+      @for (t of tipos; track t) {
+        <option [value]="t" [selected]="estado().tipo === t">{{ t }}</option>
+      }
+    </select>
+  </div>
+</div>

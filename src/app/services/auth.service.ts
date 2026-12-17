@@ -1,8 +1,16 @@
-import { Injectable } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable } from 'rxjs';
-import { tap, map } from 'rxjs/operators';
+import { Observable, throwError } from 'rxjs';
+import { catchError, map, switchMap } from 'rxjs/operators';
 import { User } from '../models';
+
+/**
+ * Error emitted by register() when the user was created but the automatic login failed.
+ */
+export interface RegisterLoginError {
+  etapa: 'login';
+  cause: unknown;
+}
 
 interface LoginResponse {
   token: string;
@@ -15,14 +23,19 @@ interface LoginResponse {
   providedIn: 'root'
 })
 export class AuthService {
-  private currentUserSubject = new BehaviorSubject<User | null>(null);
-  public currentUser$ = this.currentUserSubject.asObservable();
+  private readonly http = inject(HttpClient);
+
+  /** Usuario en sesión como signal: fuente única del estado de autenticación. */
+  private readonly currentUserState = signal<User | null>(null);
+  readonly currentUser = this.currentUserState.asReadonly();
+  /** Roles del usuario en sesión (vacío sin sesión). */
+  readonly roles = computed(() => this.currentUserState()?.roles ?? []);
 
   private tokenKey = 'auth_token';
   private userKey = 'auth_user';
   private apiUrl = 'http://localhost:8080/auth';
 
-  constructor(private http: HttpClient) {
+  constructor() {
     this.loadFromStorage();
   }
 
@@ -32,7 +45,7 @@ export class AuthService {
     if (token && userJson) {
       try {
         const user = JSON.parse(userJson);
-        this.currentUserSubject.next(user);
+        this.currentUserState.set(user);
       } catch (e) {
         this.logout();
       }
@@ -59,16 +72,30 @@ export class AuthService {
         localStorage.setItem(this.tokenKey, response.token);
         localStorage.setItem(this.userKey, JSON.stringify(user));
 
-        this.currentUserSubject.next(user);
+        this.currentUserState.set(user);
         return user;
       })
+    );
+  }
+
+  /**
+   * Registers the user in the backend (persisted in the database),
+   * then logs in to obtain a real JWT.
+   * If the registration succeeds but the login fails, the error is
+   * wrapped as { etapa: 'login', cause } so callers can tell both cases apart.
+   */
+  register(usuario: string, email: string, password: string, rol: string): Observable<User> {
+    return this.http.post(`${this.apiUrl}/register`, { usuario, email, password, rol }).pipe(
+      switchMap(() => this.login(usuario, password, rol).pipe(
+        catchError(cause => throwError((): RegisterLoginError => ({ etapa: 'login', cause })))
+      ))
     );
   }
 
   logout(): void {
     localStorage.removeItem(this.tokenKey);
     localStorage.removeItem(this.userKey);
-    this.currentUserSubject.next(null);
+    this.currentUserState.set(null);
   }
 
   getToken(): string | null {
@@ -76,12 +103,11 @@ export class AuthService {
   }
 
   getCurrentUser(): User | null {
-    return this.currentUserSubject.value;
+    return this.currentUserState();
   }
 
   hasRole(role: string): boolean {
-    const user = this.currentUserSubject.value;
-    return user ? user.roles.includes(role) : false;
+    return this.roles().includes(role);
   }
 
   isAuthenticated(): boolean {

@@ -159,12 +159,6 @@ label {
   }
 }
 
-.alert-error {
-  background: #fee;
-  color: #c33;
-  border: 1px solid #fcc;
-}
-
 .alert-success {
   background: #efe;
   color: #3c3;
@@ -183,7 +177,7 @@ label {
 
 .credentials p {
   margin: 4px 0;
-  font-family: monospace;
+  font-family: inherit;
 }
 
 .credentials code {

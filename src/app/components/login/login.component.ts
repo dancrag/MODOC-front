@@ -1,8 +1,9 @@
-import { Component } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { AuthService } from '../../services/auth.service';
+import { NotificationService } from '../../services/notification.service';
 
 @Component({
   selector: 'app-login',
@@ -12,47 +13,41 @@ import { AuthService } from '../../services/auth.service';
   styleUrls: ['./login.component.css']
 })
 export class LoginComponent {
-  loginForm: FormGroup;
-  registerForm: FormGroup;
-  isLoginMode = true;
-  loading = false;
-  error = '';
-  success = '';
+  private readonly fb = inject(FormBuilder);
+  private readonly authService = inject(AuthService);
+  private readonly router = inject(Router);
+  private readonly notifications = inject(NotificationService);
 
-  constructor(
-    private fb: FormBuilder,
-    private authService: AuthService,
-    private router: Router
-  ) {
-    this.loginForm = this.fb.group({
-      usuario: ['', Validators.required],
-      password: ['', Validators.required]
-    });
+  readonly isLoginMode = signal(true);
+  readonly loading = signal(false);
+  readonly success = signal('');
 
-    this.registerForm = this.fb.group({
-      usuario: ['', Validators.required],
-      email: ['', [Validators.required, Validators.email]],
-      password: ['', [Validators.required, Validators.minLength(6)]],
-      rol: ['COMPRADOR', Validators.required]
-    });
-  }
+  readonly loginForm: FormGroup = this.fb.group({
+    usuario: ['', Validators.required],
+    password: ['', Validators.required]
+  });
+
+  readonly registerForm: FormGroup = this.fb.group({
+    usuario: ['', Validators.required],
+    email: ['', [Validators.required, Validators.email]],
+    password: ['', [Validators.required, Validators.minLength(6)]],
+    rol: ['COMPRADOR', Validators.required]
+  });
 
   toggleMode(): void {
-    this.isLoginMode = !this.isLoginMode;
-    this.error = '';
-    this.success = '';
+    this.isLoginMode.update(v => !v);
+    this.success.set('');
   }
 
   onLogin(): void {
     if (this.loginForm.valid) {
-      this.loading = true;
-      this.error = '';
+      this.loading.set(true);
       const { usuario, password } = this.loginForm.value;
 
       // No asumimos el rol, dejamos que el backend lo determine
       this.authService.login(usuario, password, '').subscribe({
         next: (user) => {
-          this.success = `¡Bienvenido ${user.nombre}!`;
+          this.success.set(`¡Bienvenido ${user.nombre}!`);
           setTimeout(() => {
             // Redirigir según el rol del usuario
             const rol = user.roles[0];
@@ -66,9 +61,8 @@ export class LoginComponent {
           }, 1000);
         },
         error: (err) => {
-          this.loading = false;
-          this.error = 'Usuario o contraseña incorrectos';
-          console.error(err);
+          this.loading.set(false);
+          this.notifications.errorHttp('Usuario o contraseña incorrectos', err);
         }
       });
     }
@@ -76,31 +70,30 @@ export class LoginComponent {
 
   onRegister(): void {
     if (this.registerForm.valid) {
-      this.loading = true;
-      this.error = '';
+      this.loading.set(true);
       const { usuario, email, password, rol } = this.registerForm.value;
 
-      // Simulamos registro almacenando directamente en localStorage
-      const user = {
-        id: Math.random().toString(),
-        nombre: usuario,
-        email: email,
-        roles: [rol]
-      };
-
-      localStorage.setItem('auth_user', JSON.stringify(user));
-      localStorage.setItem('auth_token', `fake-jwt-${Date.now()}`);
-
-      this.authService.login(usuario, password, rol).subscribe({
-        next: () => {
-          this.success = `¡Registro exitoso! Bienvenido ${usuario}`;
+      // El usuario se guarda en la base de datos del backend y luego inicia sesión
+      this.authService.register(usuario, email, password, rol).subscribe({
+        next: (user) => {
+          this.success.set(`¡Registro exitoso! Bienvenido ${usuario}`);
           setTimeout(() => {
-            this.router.navigate(['/panel-comprador']);
+            const destino = user.roles[0] === 'AUTORIZADOR' ? '/panel-autorizador' : '/panel-comprador';
+            this.router.navigate([destino]);
           }, 1000);
         },
-        error: () => {
-          this.loading = false;
-          this.error = 'Error en el registro. Intenta de nuevo.';
+        error: (err) => {
+          this.loading.set(false);
+          if (err?.etapa === 'login') {
+            // El usuario ya quedó registrado; solo falló el inicio de sesión automático
+            this.success.set('Registro exitoso. Inicia sesión');
+            this.isLoginMode.set(true);
+            this.loginForm.patchValue({ usuario });
+            return;
+          }
+          this.notifications.errorHttp(err?.status === 409
+            ? 'El usuario ya existe. Elige otro nombre de usuario.'
+            : 'Error en el registro', err);
         }
       });
     }

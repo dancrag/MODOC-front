@@ -47,9 +47,64 @@ export interface Orden {
   observaciones?: string;
   estatus: EstadusOrden;
   partidas: (PartidaMaterial | PartidaHoras)[];
+  partidasMaterial?: PartidaMaterial[];
+  partidasHoras?: PartidaHoras[];
   subtotal?: number;
   iva?: number;
   total?: number;
+  motivoRechazo?: string;
+  /** S26: datos de aprobación (opcionales; las aprobadas antes no los tienen). */
+  fechaAprobacion?: string;
+  usuarioAprobacion?: string;
+}
+
+/** Página de resultados del backend (page es 0-based). */
+export interface Pagina<T> {
+  content: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+/** Filtros del listado de órdenes; las claves vacías no se envían. */
+export interface FiltrosOrden {
+  proveedor?: string;
+  estatus?: EstadusOrden;
+  tipo?: TipoOrden;
+}
+
+/** S7: tipo de operación registrada en la bitácora. */
+export enum TipoOperacion {
+  CREACION = 'CREACION',
+  ENVIO = 'ENVIO',
+  APROBACION = 'APROBACION',
+  RECHAZO = 'RECHAZO',
+  CORRECCION = 'CORRECCION',
+  ELIMINACION = 'ELIMINACION'
+}
+
+/** S7: registro de auditoría de una operación sobre una orden. */
+export interface Bitacora {
+  id: number;
+  ordenId: number;
+  folio: string;
+  usuario: string;
+  email: string;
+  fechaActividad: string;
+  operacion: TipoOperacion;
+  estadoAnterior?: EstadusOrden;
+  estadoNuevo: EstadusOrden;
+  detalle?: string;
+}
+
+/** S8: filtros de la bitácora; las claves vacías no se envían. */
+export interface FiltrosBitacora {
+  folio?: string;
+  email?: string;
+  operacion?: TipoOperacion;
+  fechaDesde?: string;
+  fechaHasta?: string;
 }
 
 export interface User {
@@ -58,3 +113,5 @@ export interface User {
   email: string;
   roles: string[];
 }
+
+export type { ApiError } from './api-error';

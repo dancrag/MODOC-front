@@ -1,0 +1,27 @@
+<div class="detalle-partidas" *ngIf="tienePartidas()">
+  <button
+    type="button"
+    class="toggle-detalle"
+    [attr.aria-expanded]="expandido()"
+    (click)="toggle()"
+  >{{ expandido() ? 'Ocultar detalle ▴' : 'Ver detalle ▾' }}</button>
+
+  <div class="orden-partidas" *ngIf="expandido()">
+    <div class="partida-linea" *ngFor="let p of materiales()">
+      <span class="partida-desc">{{ p.descripcion }}</span>
+      <span>{{ p.cantidad }} {{ p.unidad }}</span>
+      <span>× ${{ p.precioUnitario | number: '1.2-2' }}</span>
+      <span class="partida-importe">${{ importeMaterial(p) | number: '1.2-2' }}</span>
+    </div>
+    <div class="partida-linea" *ngFor="let p of horas()">
+      <span class="partida-desc">{{ p.actividad }} ({{ p.persona }})</span>
+      <span>{{ p.horas }} h</span>
+      <span>× ${{ p.tarifaHora | number: '1.2-2' }}</span>
+      <span class="partida-importe">${{ importeHoras(p) | number: '1.2-2' }}</span>
+    </div>
+    <div class="orden-subtotal">
+      <span class="label">Subtotal:</span>
+      <span>${{ subtotal() | number: '1.2-2' }}</span>
+    </div>
+  </div>
+</div>

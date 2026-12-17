@@ -1,0 +1,36 @@
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin-bottom: 20px;
+  padding: 15px;
+  background: #f8f9fa;
+  border-radius: 6px;
+}
+
+.filtro {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1 1 180px;
+}
+
+.filtro label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #555;
+}
+
+.filtro-control {
+  padding: 8px 10px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  font-size: 14px;
+  font-family: inherit;
+  background: white;
+}
+
+.filtro-control:focus {
+  outline: none;
+  border-color: #667eea;
+}

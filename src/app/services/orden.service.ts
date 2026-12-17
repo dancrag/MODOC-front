@@ -1,7 +1,8 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
-import { Orden } from '../models';
+import { HttpClient, HttpParams } from '@angular/common/http';
+import { Observable, map } from 'rxjs';
+import { FiltrosOrden, Orden, Pagina } from '../models';
+import { nombreArchivoDesdeContentDisposition } from '../utils/descarga';
 
 @Injectable({
   providedIn: 'root'
@@ -12,10 +13,35 @@ export class OrdenService {
   constructor(private http: HttpClient) {}
 
   /**
-   * Obtiene todas las órdenes
+   * Obtiene una página de órdenes (page 0-based) filtrada en el backend.
+   * Solo se envían los filtros con valor.
    */
-  getOrdenes(): Observable<Orden[]> {
-    return this.http.get<Orden[]>(this.apiUrl);
+  getOrdenesPaginadas(filtros: FiltrosOrden, page: number, size: number): Observable<Pagina<Orden>> {
+    let params = new HttpParams().set('page', page).set('size', size);
+    const proveedor = filtros.proveedor?.trim();
+    if (proveedor) params = params.set('proveedor', proveedor);
+    if (filtros.estatus) params = params.set('estatus', filtros.estatus);
+    if (filtros.tipo) params = params.set('tipo', filtros.tipo);
+    return this.http.get<Pagina<Orden>>(this.apiUrl, { params });
+  }
+
+  /**
+   * S27: descarga el PDF de una orden APROBADA (GET /api/ordenes/{id}/pdf).
+   * El nombre sale de Content-Disposition; si el navegador no la expone (CORS)
+   * se usa nombreRespaldo y, en último caso, orden-<id>.pdf.
+   */
+  descargarPdf(id: number, nombreRespaldo?: string): Observable<{ blob: Blob; nombreArchivo: string }> {
+    return this.http
+      .get(`${this.apiUrl}/${id}/pdf`, { responseType: 'blob', observe: 'response' })
+      .pipe(
+        map(res => ({
+          blob: res.body ?? new Blob([], { type: 'application/pdf' }),
+          nombreArchivo:
+            nombreArchivoDesdeContentDisposition(res.headers.get('Content-Disposition')) ??
+            nombreRespaldo ??
+            `orden-${id}.pdf`
+        }))
+      );
   }
 
   /**
@@ -36,6 +62,13 @@ export class OrdenService {
    * Actualiza una orden existente
    */
   updateOrden(id: number, orden: Orden): Observable<Orden> {
+    return this.http.put<Orden>(`${this.apiUrl}/${id}`, orden);
+  }
+
+  /**
+   * Actualiza una orden en BORRADOR (PUT /api/ordenes/{id})
+   */
+  actualizarOrden(id: number, orden: Orden): Observable<Orden> {
     return this.http.put<Orden>(`${this.apiUrl}/${id}`, orden);
   }
 

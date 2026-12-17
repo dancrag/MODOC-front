@@ -1,89 +1,187 @@
-import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { Component, ElementRef, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, FormArray } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { OrdenService } from '../../services/orden.service';
-import { Orden, TipoOrden, Unidad } from '../../models';
+import { NotificationService } from '../../services/notification.service';
+import { Subscription } from 'rxjs';
+import { FiltrosOrden, Orden, Pagina, TipoOrden, Unidad, EstadusOrden } from '../../models';
+import { calcularImporte, extraerPartidas } from '../../utils/importes';
+import { fechaLocalISO } from '../../utils/fechas';
+import { SoloDecimalDirective } from '../../directives/solo-decimal.directive';
+import { OrdenPartidasComponent } from '../orden-partidas/orden-partidas.component';
+import { FiltrosOrdenesComponent } from '../filtros-ordenes/filtros-ordenes.component';
+import { PaginadorComponent } from '../paginador/paginador.component';
+import { DESCARGAR_ARCHIVO } from '../../utils/descarga';
+
+const IVA_TASA = 0.16;
 
 @Component({
   selector: 'app-panel-comprador',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, OrdenPartidasComponent, SoloDecimalDirective, FiltrosOrdenesComponent, PaginadorComponent],
   templateUrl: './panel-comprador.component.html',
   styleUrls: ['./panel-comprador.component.css']
 })
 export class PanelCompradorComponent implements OnInit {
-  currentUser: any;
-  ordenForm: FormGroup;
-  ordenes: Orden[] = [];
-  loading = false;
-  error = '';
-  success = '';
-  showForm = false;
+  private readonly fb = inject(FormBuilder);
+  private readonly authService = inject(AuthService);
+  private readonly ordenService = inject(OrdenService);
+  private readonly router = inject(Router);
+  private readonly notifications = inject(NotificationService);
+  private readonly descargarArchivo = inject(DESCARGAR_ARCHIVO);
 
-  tiposOrden = Object.values(TipoOrden);
-  unidades = Object.values(Unidad);
+  readonly currentUser = this.authService.currentUser;
 
-  constructor(
-    private fb: FormBuilder,
-    private authService: AuthService,
-    private ordenService: OrdenService,
-    private router: Router,
-    private cdr: ChangeDetectorRef
-  ) {
-    this.ordenForm = this.fb.group({
-      folio: [this.generateFolio(), Validators.required],
-      tipo: ['COMPRA', Validators.required],
-      proveedor: ['', [Validators.required, Validators.maxLength(150)]],
-      fechaSolicitud: [new Date().toISOString().split('T')[0], Validators.required],
-      fechaRequerida: [new Date().toISOString().split('T')[0], Validators.required],
-      observaciones: ['', Validators.maxLength(500)],
-      partidas: this.fb.array([])
+  /** Estado del listado paginado (una sola lista; las rechazadas se ven filtrando por estado). */
+  readonly filtros = signal<FiltrosOrden>({});
+  readonly page = signal(0);
+  readonly size = signal(10);
+  readonly pagina = signal<Pagina<Orden> | null>(null);
+  readonly cargando = signal(false);
+  readonly ordenes = computed(() => this.pagina()?.content ?? []);
+  private cargaActual?: Subscription;
+
+  readonly loading = signal(false);
+  readonly success = signal('');
+  /** Fuente de verdad de la visibilidad del modal del formulario. */
+  readonly showForm = signal(false);
+  readonly ordenEnEdicion = signal<Orden | null>(null);
+  /** Barra de confirmación "Hay cambios sin guardar" dentro del modal. */
+  readonly confirmarDescarte = signal(false);
+
+  private readonly ordenDialog = viewChild<ElementRef<HTMLDialogElement>>('ordenDialog');
+  /** Partidas agregadas/eliminadas desde que se abrió el modal (FormArray no marca dirty). */
+  private partidasModificadas = false;
+
+  constructor() {
+    // Sincroniza el <dialog> nativo con el signal showForm.
+    effect(() => {
+      const dialog = this.ordenDialog()?.nativeElement;
+      if (!dialog) return;
+      if (this.showForm()) {
+        if (!dialog.open) dialog.showModal();
+      } else if (dialog.open) {
+        dialog.close();
+      }
     });
   }
 
+  readonly unidades = Object.values(Unidad);
+
+  readonly ordenForm: FormGroup = this.fb.group({
+    proveedor: ['', [Validators.required, Validators.maxLength(150)]],
+    fechaSolicitud: [fechaLocalISO(), Validators.required],
+    fechaRequerida: [fechaLocalISO(), Validators.required],
+    observaciones: ['', Validators.maxLength(500)],
+    partidasMaterial: this.fb.array([]),
+    partidasHoras: this.fb.array([])
+  });
+
+  /** Valor del formulario como signal: fuente de tipo, importes y totales en vivo. */
+  private readonly formValue = toSignal(this.ordenForm.valueChanges, { initialValue: this.ordenForm.value });
+
   /**
-   * Genera un folio único en formato OC-YYYY-NNNN
+   * Tipo de orden según las partidas:
+   * - Solo material → COMPRA
+   * - Solo horas → SERVICIO
+   * - Ambas → MIXTA
    */
-  private generateFolio(): string {
-    const year = new Date().getFullYear();
-    const random = Math.floor(Math.random() * 10000).toString().padStart(4, '0');
-    return `OC-${year}-${random}`;
-  }
+  readonly tipoOrdenCalculado = computed<TipoOrden | null>(() => {
+    const { partidasMaterial = [], partidasHoras = [] } = this.formValue();
+    const tieneMaterial = partidasMaterial.length > 0;
+    const tieneHoras = partidasHoras.length > 0;
+    if (tieneMaterial && tieneHoras) return TipoOrden.MIXTA;
+    if (tieneHoras) return TipoOrden.SERVICIO;
+    if (tieneMaterial) return TipoOrden.COMPRA;
+    return null;
+  });
+
+  /** Importe en vivo de cada partida de material (cantidad × precio unitario). */
+  readonly importesMaterial = computed<number[]>(() =>
+    (this.formValue().partidasMaterial ?? []).map((p: any) => calcularImporte(p?.precioUnitario, p?.cantidad))
+  );
+
+  /** Importe en vivo de cada partida de horas (horas × tarifa por hora). */
+  readonly importesHoras = computed<number[]>(() =>
+    (this.formValue().partidasHoras ?? []).map((p: any) => calcularImporte(p?.tarifaHora, p?.horas))
+  );
+
+  /** Totales del formulario: misma fuente que lo enviado al guardar. */
+  readonly totales = computed(() => {
+    const subtotal = [...this.importesMaterial(), ...this.importesHoras()].reduce((s, i) => s + i, 0);
+    const iva = subtotal * IVA_TASA;
+    return { subtotal, iva, total: subtotal + iva };
+  });
+
 
   ngOnInit(): void {
     console.log('🔍 Panel Comprador - Inicializando...');
-    this.currentUser = this.authService.getCurrentUser();
-    console.log('👤 Usuario actual:', this.currentUser);
-    if (!this.currentUser) {
+    console.log('👤 Usuario actual:', this.currentUser());
+    if (!this.currentUser()) {
       this.router.navigate(['/login']);
     }
     this.loadOrdenes();
   }
 
+  /** Carga (o recarga) la página actual con los filtros vigentes. */
   loadOrdenes(): void {
-    console.log('🔄 Cargando órdenes...');
-    this.ordenService.getOrdenes().subscribe({
-      next: (ordenes) => {
-        console.log('✅ Órdenes cargadas:', ordenes);
-        this.ordenes = ordenes;
-        this.cdr.markForCheck(); // Forzar detección de cambios
+    this.cargaActual?.unsubscribe();
+    this.cargando.set(true);
+    this.cargaActual = this.ordenService.getOrdenesPaginadas(this.filtros(), this.page(), this.size()).subscribe({
+      next: (pagina) => {
+        // Si la página quedó vacía (p. ej. tras un cambio de estado) se retrocede una.
+        if (pagina.content.length === 0 && this.page() > 0) {
+          this.page.update(p => p - 1);
+          this.loadOrdenes();
+          return;
+        }
+        this.pagina.set(pagina);
+        this.cargando.set(false);
       },
       error: (err) => {
-        console.error('❌ Error cargando órdenes:', err);
-        this.ordenes = [];
-        this.cdr.markForCheck();
+        this.notifications.errorHttp('Error al cargar las órdenes', err);
+        this.pagina.set(null);
+        this.cargando.set(false);
       }
     });
   }
 
-  get partidas(): FormArray {
-    return this.ordenForm.get('partidas') as FormArray;
+  /** Cambiar cualquier filtro vuelve a la primera página. */
+  onFiltrosChange(filtros: FiltrosOrden): void {
+    this.filtros.set(filtros);
+    this.page.set(0);
+    this.loadOrdenes();
   }
 
-  getPartidaAsFormGroup(index: number): FormGroup {
-    return this.partidas.at(index) as FormGroup;
+  onPaginaChange(page: number): void {
+    this.page.set(page);
+    this.loadOrdenes();
+  }
+
+  /** Cambiar el tamaño de página vuelve a la primera página. */
+  onSizeChange(size: number): void {
+    this.size.set(size);
+    this.page.set(0);
+    this.loadOrdenes();
+  }
+
+  get partidasMaterial(): FormArray {
+    return this.ordenForm.get('partidasMaterial') as FormArray;
+  }
+
+  get partidasHoras(): FormArray {
+    return this.ordenForm.get('partidasHoras') as FormArray;
+  }
+
+  getPartidaMaterialAsFormGroup(index: number): FormGroup {
+    return this.partidasMaterial.at(index) as FormGroup;
+  }
+
+  getPartidaHorasAsFormGroup(index: number): FormGroup {
+    return this.partidasHoras.at(index) as FormGroup;
   }
 
   addPartidaMaterial(): void {
@@ -93,41 +191,113 @@ export class PanelCompradorComponent implements OnInit {
       unidad: ['PZA', Validators.required],
       precioUnitario: ['', [Validators.required, Validators.pattern(/^\d+(\.\d{1,2})?$/)]]
     });
-    this.partidas.push(partida);
+    this.partidasMaterial.push(partida);
+    this.partidasModificadas = true;
   }
 
-  removePartida(index: number): void {
-    this.partidas.removeAt(index);
+  addPartidaHoras(): void {
+    const partida = this.fb.group({
+      actividad: ['', [Validators.required, Validators.maxLength(200)]],
+      persona: ['', [Validators.required, Validators.maxLength(100)]],
+      horas: ['', [Validators.required, Validators.pattern(/^\d+(\.\d{1,2})?$/)]],
+      tarifaHora: ['', [Validators.required, Validators.pattern(/^\d+(\.\d{1,2})?$/)]]
+    });
+    this.partidasHoras.push(partida);
+    this.partidasModificadas = true;
+  }
+
+  removePartidaMaterial(index: number): void {
+    this.partidasMaterial.removeAt(index);
+    this.partidasModificadas = true;
+  }
+
+  removePartidaHoras(index: number): void {
+    this.partidasHoras.removeAt(index);
+    this.partidasModificadas = true;
+  }
+
+  /** Abre el modal con una orden nueva y vacía. */
+  abrirNuevaOrden(): void {
+    this.resetFormulario();
+    this.showForm.set(true);
+  }
+
+  private tieneCambiosSinGuardar(): boolean {
+    return this.ordenForm.dirty || this.partidasModificadas;
+  }
+
+  /** ✕, Cancelar, Esc y clic en el backdrop: pide confirmación si hay cambios. */
+  solicitarCierre(): void {
+    if (this.loading()) return;
+    if (this.tieneCambiosSinGuardar()) {
+      this.confirmarDescarte.set(true);
+      return;
+    }
+    this.resetFormulario();
+  }
+
+  seguirEditando(): void {
+    this.confirmarDescarte.set(false);
+  }
+
+  descartarCambios(): void {
+    this.resetFormulario();
+  }
+
+  /** Esc: el navegador cerraría el dialog; se previene y pasa por la misma lógica. */
+  onDialogCancel(event: Event): void {
+    event.preventDefault();
+    this.solicitarCierre();
+  }
+
+  /** Un clic cuyo target es el propio <dialog> cae en el backdrop. */
+  onDialogClick(event: MouseEvent): void {
+    if (event.target === this.ordenDialog()?.nativeElement) {
+      this.solicitarCierre();
+    }
+  }
+
+  /** Si el navegador cierra el dialog por su cuenta, se sincroniza el estado. */
+  onDialogClose(): void {
+    if (this.showForm()) {
+      this.resetFormulario();
+    }
   }
 
   onCreateOrden(): void {
+    if (this.ordenEnEdicion()) {
+      this.onGuardarEdicion();
+      return;
+    }
+
     if (this.ordenForm.invalid) {
-      this.error = 'Por favor completa todos los campos requeridos';
+      this.notifications.error('Por favor completa todos los campos requeridos');
       return;
     }
 
-    if (this.partidas.length === 0) {
-      this.error = 'Debe agregar al menos una partida';
+    const totalPartidas = this.partidasMaterial.length + this.partidasHoras.length;
+    if (totalPartidas === 0) {
+      this.notifications.error('Debe agregar al menos una partida (material u horas)');
       return;
     }
 
-    this.loading = true;
-    this.error = '';
-    this.success = '';
+    const tipo = this.tipoOrdenCalculado();
+    if (!tipo) {
+      this.notifications.error('No se pudo determinar el tipo de orden');
+      return;
+    }
+
+    this.loading.set(true);
+    this.success.set('');
 
     // Calcular subtotal, iva y total
-    let subtotal = 0;
-    for (const partida of this.partidas.value) {
-      if (partida.precioUnitario && partida.cantidad) {
-        subtotal += parseFloat(partida.precioUnitario) * parseFloat(partida.cantidad);
-      }
-    }
-    const iva = subtotal * 0.16; // 16% IVA
-    const total = subtotal + iva;
+    const { subtotal, iva, total } = this.totales();
 
+    const formData = { ...this.ordenForm.value };
+    
     const ordenData = {
-      ...this.ordenForm.value,
-      partidas: this.partidas.value,
+      ...formData,
+      tipo,
       estatus: 'BORRADOR',
       subtotal: subtotal,
       iva: iva,
@@ -136,22 +306,219 @@ export class PanelCompradorComponent implements OnInit {
 
     this.ordenService.createOrden(ordenData).subscribe({
       next: (orden) => {
-        this.success = `✓ Orden creada exitosamente. Folio: ${orden.folio}`;
-        this.ordenForm.reset({
-          folio: this.generateFolio(),
-          tipo: 'COMPRA',
-          fechaSolicitud: new Date().toISOString().split('T')[0],
-          fechaRequerida: new Date().toISOString().split('T')[0]
-        });
-        this.partidas.clear();
-        this.showForm = false;
-        this.loading = false;
+        this.success.set(`✓ Orden creada exitosamente. Folio: ${orden.folio}. Tipo: ${orden.tipo}`);
+        this.resetFormulario();
+        this.loading.set(false);
         this.loadOrdenes();
       },
       error: (err) => {
-        this.loading = false;
-        this.error = 'Error al crear la orden. Intenta de nuevo.';
-        console.error('Error:', err);
+        this.loading.set(false);
+        this.notifications.errorHttp('Error al crear la orden', err);
+      }
+    });
+  }
+
+  /**
+   * Carga una orden BORRADOR en el formulario para editarla
+   */
+  onEditar(orden: Orden): void {
+    if (!orden.id || orden.estatus !== EstadusOrden.BORRADOR) return;
+
+    this.success.set('');
+    this.ordenEnEdicion.set(orden);
+
+    this.ordenForm.reset({
+      proveedor: orden.proveedor ?? '',
+      fechaSolicitud: this.toDateInput(orden.fechaSolicitud),
+      fechaRequerida: this.toDateInput(orden.fechaRequerida),
+      observaciones: orden.observaciones ?? ''
+    });
+    this.partidasMaterial.clear();
+    this.partidasHoras.clear();
+
+    const { materiales, horas } = extraerPartidas(orden);
+    for (const p of materiales) {
+      this.addPartidaMaterial();
+      this.partidasMaterial.at(this.partidasMaterial.length - 1).patchValue({
+        descripcion: p.descripcion ?? '',
+        cantidad: p.cantidad != null ? String(p.cantidad) : '',
+        unidad: p.unidad ?? 'PZA',
+        precioUnitario: p.precioUnitario != null ? String(p.precioUnitario) : ''
+      });
+    }
+    for (const p of horas) {
+      this.addPartidaHoras();
+      this.partidasHoras.at(this.partidasHoras.length - 1).patchValue({
+        actividad: p.actividad ?? '',
+        persona: p.persona ?? '',
+        horas: p.horas != null ? String(p.horas) : '',
+        tarifaHora: p.tarifaHora != null ? String(p.tarifaHora) : ''
+      });
+    }
+    // Cargar la orden no cuenta como cambio sin guardar.
+    this.ordenForm.markAsPristine();
+    this.partidasModificadas = false;
+    this.confirmarDescarte.set(false);
+    this.showForm.set(true);
+  }
+
+  /**
+   * Valida y guarda los cambios de la orden en edición (PUT)
+   */
+  onGuardarEdicion(): void {
+    const orden = this.ordenEnEdicion();
+    if (!orden || !orden.id) return;
+
+    if (this.ordenForm.invalid) {
+      this.notifications.error('Por favor completa todos los campos requeridos');
+      return;
+    }
+
+    const totalPartidas = this.partidasMaterial.length + this.partidasHoras.length;
+    if (totalPartidas === 0) {
+      this.notifications.error('Debe agregar al menos una partida (material u horas)');
+      return;
+    }
+
+    const tipo = this.tipoOrdenCalculado();
+    if (!tipo) {
+      this.notifications.error('No se pudo determinar el tipo de orden');
+      return;
+    }
+
+    this.loading.set(true);
+    this.success.set('');
+
+    const { subtotal, iva, total } = this.totales();
+    const ordenData = {
+      ...orden,
+      ...this.ordenForm.value,
+      tipo,
+      estatus: EstadusOrden.BORRADOR,
+      subtotal,
+      iva,
+      total
+    };
+
+    this.ordenService.actualizarOrden(orden.id, ordenData).subscribe({
+      next: (actualizada) => {
+        this.success.set(`✓ Orden ${actualizada?.folio ?? orden.folio} actualizada exitosamente.`);
+        this.loading.set(false);
+        this.resetFormulario();
+        this.loadOrdenes();
+      },
+      error: (err) => {
+        this.loading.set(false);
+        this.notifications.errorHttp('Error al actualizar la orden', err);
+      }
+    });
+  }
+
+  /**
+   * Cancela la edición: limpia formulario y estado
+   */
+  onCancelarEdicion(): void {
+    this.resetFormulario();
+  }
+
+  private resetFormulario(): void {
+    this.ordenForm.reset({
+      proveedor: '',
+      fechaSolicitud: fechaLocalISO(),
+      fechaRequerida: fechaLocalISO(),
+      observaciones: ''
+    });
+    this.partidasMaterial.clear();
+    this.partidasHoras.clear();
+    this.partidasModificadas = false;
+    this.confirmarDescarte.set(false);
+    this.ordenEnEdicion.set(null);
+    this.showForm.set(false);
+  }
+
+  private toDateInput(fecha: Date | string | undefined): string {
+    if (!fecha) return fechaLocalISO();
+    // Las fechas del backend ya vienen como YYYY-MM-DD: sin conversión de zona.
+    if (typeof fecha === 'string') return fecha.split('T')[0];
+    return fechaLocalISO(fecha);
+  }
+
+  /**
+   * Envía una orden: BORRADOR → ENVIADA
+   */
+  onEnviar(orden: Orden): void {
+    if (!orden.id) return;
+
+    this.loading.set(true);
+    this.success.set('');
+
+    this.ordenService.enviarOrden(orden.id).subscribe({
+      next: () => {
+        this.success.set(`✓ Orden ${orden.folio} enviada a autorización.`);
+        this.loading.set(false);
+        setTimeout(() => {
+          this.loadOrdenes();
+        }, 1000);
+      },
+      error: (err) => {
+        this.loading.set(false);
+        this.notifications.errorHttp('Error al enviar la orden', err);
+      }
+    });
+  }
+
+  /**
+   * Corrige una orden rechazada: RECHAZADA → BORRADOR
+   */
+  onCorregir(orden: Orden): void {
+    if (!orden.id) return;
+
+    this.loading.set(true);
+    this.success.set('');
+
+    // Crear copia con estatus BORRADOR
+    const ordenCorregida = { ...orden, estatus: EstadusOrden.BORRADOR, motivoRechazo: undefined };
+
+    this.ordenService.corregirOrden(orden.id, ordenCorregida).subscribe({
+      next: () => {
+        this.success.set(`✓ Orden ${orden.folio} volvió a BORRADOR. Puedes editarla nuevamente.`);
+        this.loading.set(false);
+        setTimeout(() => {
+          this.loadOrdenes();
+        }, 1000);
+      },
+      error: (err) => {
+        this.loading.set(false);
+        this.notifications.errorHttp('Error al corregir la orden', err);
+      }
+    });
+  }
+
+  /** S27: ids de las órdenes cuyo PDF se está generando (bloquea solo su botón). */
+  readonly exportandoPdf = signal<ReadonlySet<number>>(new Set());
+
+  exportando(id: number | undefined): boolean {
+    return id != null && this.exportandoPdf().has(id);
+  }
+
+  /** S27: descarga el PDF de una orden APROBADA con el nombre que envía el backend. */
+  onExportarPdf(orden: Orden): void {
+    const id = orden.id;
+    if (id == null || this.exportando(id)) return;
+    this.exportandoPdf.update(s => new Set(s).add(id));
+    const terminar = () => this.exportandoPdf.update(s => {
+      const n = new Set(s);
+      n.delete(id);
+      return n;
+    });
+    this.ordenService.descargarPdf(id, `${orden.folio}.pdf`).subscribe({
+      next: ({ blob, nombreArchivo }) => {
+        terminar();
+        this.descargarArchivo(blob, nombreArchivo);
+      },
+      error: (err) => {
+        terminar();
+        this.notifications.errorHttp('Error al exportar el PDF', err);
       }
     });
   }

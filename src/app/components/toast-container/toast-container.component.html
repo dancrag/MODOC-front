@@ -1,0 +1,24 @@
+<div class="toast-container">
+  @for (n of notificaciones(); track n.id) {
+    <div
+      class="toast toast-{{ n.tipo }}"
+      [attr.role]="n.tipo === 'error' ? 'alert' : 'status'"
+      [attr.aria-live]="n.tipo === 'error' ? 'assertive' : 'polite'"
+    >
+      <div class="toast-body">
+        <p class="toast-title">{{ n.titulo }}</p>
+        @if (n.mensaje) {
+          <p class="toast-message">{{ n.mensaje }}</p>
+        }
+        @if (n.detalles.length > 0) {
+          <ul class="toast-details">
+            @for (d of n.detalles; track $index) {
+              <li>{{ d }}</li>
+            }
+          </ul>
+        }
+      </div>
+      <button type="button" class="toast-close" aria-label="Cerrar notificación" (click)="cerrar(n.id)">✕</button>
+    </div>
+  }
+</div>
