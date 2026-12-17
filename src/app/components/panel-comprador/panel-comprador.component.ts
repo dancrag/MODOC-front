@@ -5,6 +5,7 @@ import { ReactiveFormsModule, FormBuilder, FormGroup, Validators, FormArray } fr
 import { Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { OrdenService } from '../../services/orden.service';
+import { NotificationService } from '../../services/notification.service';
 import { Orden, TipoOrden, Unidad, EstadusOrden } from '../../models';
 import { calcularImporte, extraerPartidas } from '../../utils/importes';
 import { OrdenPartidasComponent } from '../orden-partidas/orden-partidas.component';
@@ -23,6 +24,7 @@ export class PanelCompradorComponent implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly ordenService = inject(OrdenService);
   private readonly router = inject(Router);
+  private readonly notifications = inject(NotificationService);
 
   readonly currentUser = this.authService.currentUser;
 
@@ -32,7 +34,6 @@ export class PanelCompradorComponent implements OnInit {
   readonly ordenesRechazadas = computed(() => this.todasLasOrdenes().filter(o => o.estatus === 'RECHAZADA'));
 
   readonly loading = signal(false);
-  readonly error = signal('');
   readonly success = signal('');
   readonly showForm = signal(false);
   readonly ordenEnEdicion = signal<Orden | null>(null);
@@ -103,7 +104,7 @@ export class PanelCompradorComponent implements OnInit {
         this.todasLasOrdenes.set(ordenes);
       },
       error: (err) => {
-        console.error('❌ Error cargando órdenes:', err);
+        this.notifications.errorHttp('Error al cargar las órdenes', err);
         this.todasLasOrdenes.set([]);
       }
     });
@@ -160,24 +161,23 @@ export class PanelCompradorComponent implements OnInit {
     }
 
     if (this.ordenForm.invalid) {
-      this.error.set('Por favor completa todos los campos requeridos');
+      this.notifications.error('Por favor completa todos los campos requeridos');
       return;
     }
 
     const totalPartidas = this.partidasMaterial.length + this.partidasHoras.length;
     if (totalPartidas === 0) {
-      this.error.set('Debe agregar al menos una partida (material u horas)');
+      this.notifications.error('Debe agregar al menos una partida (material u horas)');
       return;
     }
 
     const tipo = this.tipoOrdenCalculado();
     if (!tipo) {
-      this.error.set('No se pudo determinar el tipo de orden');
+      this.notifications.error('No se pudo determinar el tipo de orden');
       return;
     }
 
     this.loading.set(true);
-    this.error.set('');
     this.success.set('');
 
     // Calcular subtotal, iva y total
@@ -211,8 +211,7 @@ export class PanelCompradorComponent implements OnInit {
       },
       error: (err) => {
         this.loading.set(false);
-        this.error.set('Error al crear la orden. Intenta de nuevo.');
-        console.error('Error:', err);
+        this.notifications.errorHttp('Error al crear la orden', err);
       }
     });
   }
@@ -223,7 +222,6 @@ export class PanelCompradorComponent implements OnInit {
   onEditar(orden: Orden): void {
     if (!orden.id || orden.estatus !== EstadusOrden.BORRADOR) return;
 
-    this.error.set('');
     this.success.set('');
     this.ordenEnEdicion.set(orden);
 
@@ -266,24 +264,23 @@ export class PanelCompradorComponent implements OnInit {
     if (!orden || !orden.id) return;
 
     if (this.ordenForm.invalid) {
-      this.error.set('Por favor completa todos los campos requeridos');
+      this.notifications.error('Por favor completa todos los campos requeridos');
       return;
     }
 
     const totalPartidas = this.partidasMaterial.length + this.partidasHoras.length;
     if (totalPartidas === 0) {
-      this.error.set('Debe agregar al menos una partida (material u horas)');
+      this.notifications.error('Debe agregar al menos una partida (material u horas)');
       return;
     }
 
     const tipo = this.tipoOrdenCalculado();
     if (!tipo) {
-      this.error.set('No se pudo determinar el tipo de orden');
+      this.notifications.error('No se pudo determinar el tipo de orden');
       return;
     }
 
     this.loading.set(true);
-    this.error.set('');
     this.success.set('');
 
     const { subtotal, iva, total } = this.totales();
@@ -306,8 +303,7 @@ export class PanelCompradorComponent implements OnInit {
       },
       error: (err) => {
         this.loading.set(false);
-        this.error.set('Error al actualizar la orden. Intenta de nuevo.');
-        console.error('Error:', err);
+        this.notifications.errorHttp('Error al actualizar la orden', err);
       }
     });
   }
@@ -316,7 +312,6 @@ export class PanelCompradorComponent implements OnInit {
    * Cancela la edición: limpia formulario y estado
    */
   onCancelarEdicion(): void {
-    this.error.set('');
     this.resetFormulario();
   }
 
@@ -346,7 +341,6 @@ export class PanelCompradorComponent implements OnInit {
     if (!orden.id) return;
 
     this.loading.set(true);
-    this.error.set('');
     this.success.set('');
 
     this.ordenService.enviarOrden(orden.id).subscribe({
@@ -359,8 +353,7 @@ export class PanelCompradorComponent implements OnInit {
       },
       error: (err) => {
         this.loading.set(false);
-        this.error.set('Error al enviar la orden. Intenta de nuevo.');
-        console.error('Error:', err);
+        this.notifications.errorHttp('Error al enviar la orden', err);
       }
     });
   }
@@ -372,7 +365,6 @@ export class PanelCompradorComponent implements OnInit {
     if (!orden.id) return;
 
     this.loading.set(true);
-    this.error.set('');
     this.success.set('');
 
     // Crear copia con estatus BORRADOR
@@ -388,8 +380,7 @@ export class PanelCompradorComponent implements OnInit {
       },
       error: (err) => {
         this.loading.set(false);
-        this.error.set('Error al corregir la orden. Intenta de nuevo.');
-        console.error('Error:', err);
+        this.notifications.errorHttp('Error al corregir la orden', err);
       }
     });
   }

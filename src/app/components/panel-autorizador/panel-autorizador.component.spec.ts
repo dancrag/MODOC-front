@@ -1,10 +1,12 @@
 import { signal } from '@angular/core';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { PanelAutorizadorComponent } from './panel-autorizador.component';
 import { AuthService } from '../../services/auth.service';
 import { OrdenService } from '../../services/orden.service';
+import { NotificationService } from '../../services/notification.service';
+import { ApiError } from '../../models/api-error';
 
 describe('PanelAutorizadorComponent — detalle de partidas', () => {
   let fixture: ComponentFixture<PanelAutorizadorComponent>;
@@ -107,5 +109,67 @@ describe('PanelAutorizadorComponent — detalle de partidas', () => {
     expect(component.selectedOrdenId()).toBeNull();
     fixture.detectChanges();
     expect(el.querySelector('.modal')).toBeNull();
+  });
+
+  describe('S21: errores como toast', () => {
+    const apiError = (status: number, message: string, details: string[] = []): ApiError => ({
+      timestamp: '2025-01-15T10:00:00Z', status, error: 'X', message, path: '/api/ordenes', details
+    });
+    let notifications: NotificationService;
+
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => {
+      vi.clearAllTimers();
+      vi.useRealTimers();
+    });
+
+    async function setupToast(): Promise<void> {
+      await setup([enviada]);
+      notifications = TestBed.inject(NotificationService);
+      ordenService.rechazarOrden.mockReset();
+    }
+
+    it('un fallo al cargar las órdenes muestra el toast "Error al cargar las órdenes"', async () => {
+      await setupToast();
+      ordenService.getOrdenes.mockReturnValue(throwError(() => apiError(403, 'Acceso denegado')));
+      component.loadOrdenesEnviadas();
+      expect(notifications.notificaciones()).toEqual([expect.objectContaining({
+        tipo: 'error', titulo: 'Error al cargar las órdenes', mensaje: 'Acceso denegado'
+      })]);
+      expect(component.ordenes()).toEqual([]);
+    });
+
+    it('aprobar: error HTTP → toast "Error al aprobar la orden" con message y details; sin alerta en página', async () => {
+      await setupToast();
+      ordenService.aprobarOrden.mockReturnValue(throwError(() => apiError(409, 'Transición inválida', ['estatus: APROBADA'])));
+      component.onAprobar(enviada);
+      render();
+      expect(notifications.notificaciones()).toEqual([expect.objectContaining({
+        tipo: 'error', titulo: 'Error al aprobar la orden', mensaje: 'Transición inválida', detalles: ['estatus: APROBADA']
+      })]);
+      expect(component.loading()).toBe(false);
+      expect(el.querySelector('.alert-error')).toBeNull();
+    });
+
+    it('rechazar: error HTTP → toast "Error al rechazar la orden"', async () => {
+      await setupToast();
+      ordenService.rechazarOrden.mockReturnValue(throwError(() => apiError(400, 'Datos inválidos', ['motivo: máximo 500'])));
+      component.openRejectForm(enviada);
+      component.rejectForm.setValue({ motivo: 'Muy caro' });
+      component.onRechazar();
+      expect(notifications.notificaciones()).toEqual([expect.objectContaining({
+        titulo: 'Error al rechazar la orden', mensaje: 'Datos inválidos', detalles: ['motivo: máximo 500']
+      })]);
+    });
+
+    it('rechazar sin motivo → toast "Por favor ingresa un motivo" y no llama al backend', async () => {
+      await setupToast();
+      component.openRejectForm(enviada);
+      component.onRechazar();
+      expect(notifications.notificaciones()).toEqual([expect.objectContaining({
+        tipo: 'error', titulo: 'Por favor ingresa un motivo', detalles: []
+      })]);
+      expect(ordenService.rechazarOrden).not.toHaveBeenCalled();
+    });
   });
 });

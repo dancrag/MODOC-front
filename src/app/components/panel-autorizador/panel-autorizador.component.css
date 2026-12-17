@@ -60,12 +60,6 @@
   }
 }
 
-.alert-error {
-  background: #fee;
-  color: #c33;
-  border-left: 4px solid #c33;
-}
-
 .alert-success {
   background: #efe;
   color: #3c3;
