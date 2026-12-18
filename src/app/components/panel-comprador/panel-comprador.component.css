@@ -657,6 +657,8 @@
   transition: all 0.2s;
   background: none;
   overflow: hidden;
+  width: 110px;
+  height: 110px;
 }
 
 .avatar-option:hover:not(:disabled) {
@@ -676,8 +678,8 @@
 }
 
 .avatar-option-img {
-  width: 100px;
-  height: 100px;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
   object-fit: cover;
 }
