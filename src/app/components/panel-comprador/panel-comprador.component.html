@@ -430,18 +430,18 @@
     <div class="modal avatar-modal" (click)="$event.stopPropagation()">
       <div class="modal-header">
         <h2>Elegir Avatar</h2>
-        <button (click)="closeAvatarSelector()" class="btn-close">✕</button>
+        <button (click)="closeAvatarSelector()" class="btn-close-minimal">✕</button>
       </div>
       <div class="avatar-grid">
         <button
-          *ngFor="let avatar of availableAvatars"
-          class="avatar-option"
+          *ngFor="let avatar of availableAvatars; let i = index"
+          class="avatar-option avatar-bg-{{i}}"
           [class.selected]="currentUser()?.avatar === avatar.value"
           (click)="selectAvatar(avatar.value)"
           [disabled]="savingAvatar()"
+          [title]="avatar.label"
         >
           <img [src]="avatar.image" [alt]="avatar.label" class="avatar-option-img">
-          <span class="avatar-label">{{ avatar.label }}</span>
         </button>
       </div>
       <p *ngIf="savingAvatar()" class="saving-text">Guardando...</p>
