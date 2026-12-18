@@ -1,4 +1,4 @@
-import { fechaLocalISO } from './fechas';
+import { fechaLocalISO, toDateInput } from './fechas';
 
 describe('fechaLocalISO', () => {
   afterEach(() => vi.useRealTimers());
@@ -21,5 +21,27 @@ describe('fechaLocalISO', () => {
 
   it('rellena mes y día con ceros', () => {
     expect(fechaLocalISO(new Date(2026, 0, 5, 0, 0))).toBe('2026-01-05');
+  });
+});
+
+describe('toDateInput', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('un string del backend se usa tal cual (sin conversión de zona)', () => {
+    expect(toDateInput('2026-01-15')).toBe('2026-01-15');
+  });
+
+  it('un string ISO con hora conserva solo la parte de fecha', () => {
+    expect(toDateInput('2026-01-15T23:30:00Z')).toBe('2026-01-15');
+  });
+
+  it('un Date usa el día local: 16/dic 23:59 local → "2026-12-16"', () => {
+    expect(toDateInput(new Date(2026, 11, 16, 23, 59))).toBe('2026-12-16');
+  });
+
+  it('ausente → hoy en zona local', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 16, 23, 59));
+    expect(toDateInput(undefined)).toBe('2026-12-16');
   });
 });

@@ -1,41 +1,4 @@
-<div class="panel-layout">
-  <!-- SIDEBAR -->
-  <aside class="sidebar" [class.open]="sidebarOpen()">
-    <div class="sidebar-content">
-      <div class="sidebar-header">
-        <button class="avatar-btn-large" (click)="openAvatarSelector()" title="Cambiar avatar">
-          <img *ngIf="currentUser()?.avatar" [src]="getAvatarImage(currentUser()!.avatar!)" class="avatar-img-large" alt="Avatar">
-          <span *ngIf="!currentUser()?.avatar" class="avatar-placeholder-large">👤</span>
-        </button>
-        <h3 class="sidebar-username">{{ currentUser()?.nombre }}</h3>
-        <div class="sidebar-userinfo">
-          <p>{{ currentUser()?.email }}</p>
-          <p class="sidebar-role">{{ currentUser()?.roles?.[0] }}</p>
-        </div>
-      </div>
-      <div class="sidebar-footer">
-        <button (click)="onLogout()" class="btn-logout-sidebar">
-          🚪 Cerrar Sesión
-        </button>
-      </div>
-    </div>
-  </aside>
-
-  <div class="sidebar-overlay" *ngIf="sidebarOpen()" (click)="toggleSidebar()"></div>
-
-  <div class="main-content">
-    <div class="header">
-      <div class="header-left">
-        <button class="menu-btn" (click)="toggleSidebar()">
-          <span class="menu-icon">☰</span>
-        </button>
-        <div class="title-section">
-          <h1>Panel del Autorizador</h1>
-          <p class="subtitle">Revisión y Aprobación de Órdenes</p>
-        </div>
-      </div>
-    </div>
-
+<app-panel-layout titulo="Panel del Autorizador" subtitulo="Revisión y Aprobación de Órdenes">
   <!-- TABS (S6) -->
   <nav class="tabs" role="tablist">
     <button
@@ -70,53 +33,7 @@
         <p>No hay órdenes que coincidan con los filtros</p>
       </div>
 
-      <div *ngFor="let orden of ordenes()" class="orden-card">
-        <div class="orden-header">
-          <div>
-            <h3>{{ orden.folio }}</h3>
-            <p class="text-muted">{{ orden.proveedor }}</p>
-          </div>
-          <div class="orden-status" [class]="'status-' + orden.estatus.toLowerCase()">
-            {{ orden.estatus }}
-          </div>
-        </div>
-
-        <div class="orden-details">
-          <div class="detail">
-            <span class="label">Tipo:</span>
-            <span>{{ orden.tipo }}</span>
-          </div>
-          <div class="detail">
-            <span class="label">Solicitud:</span>
-            <span>{{ orden.fechaSolicitud | date: 'dd/MM/yyyy' }}</span>
-          </div>
-          <div class="detail">
-            <span class="label">Requerida:</span>
-            <span>{{ orden.fechaRequerida | date: 'dd/MM/yyyy' }}</span>
-          </div>
-          <div class="detail">
-            <span class="label">Total:</span>
-            <span class="amount">${{ orden.total | number: '1.2-2' }}</span>
-          </div>
-        </div>
-
-        <app-orden-partidas [orden]="orden"></app-orden-partidas>
-
-        <!-- APROBACIÓN Y EXPORTAR PDF (solo APROBADA) -->
-        <p class="aprobacion" *ngIf="orden.estatus === 'APROBADA' && orden.usuarioAprobacion && orden.fechaAprobacion">
-          Aprobada por {{ orden.usuarioAprobacion }} el {{ orden.fechaAprobacion | date: 'dd/MM/yyyy' }}
-        </p>
-        <div class="orden-actions" *ngIf="orden.estatus === 'APROBADA'">
-          <button
-            type="button"
-            (click)="onExportarPdf(orden)"
-            [disabled]="exportando(orden.id)"
-            class="btn btn-secondary btn-pdf"
-          >
-            {{ exportando(orden.id) ? 'Generando...' : '📄 Exportar PDF' }}
-          </button>
-        </div>
-
+      <app-orden-card *ngFor="let orden of ordenes()" [orden]="orden">
         <!-- APROBAR / RECHAZAR (solo ENVIADA) -->
         <div class="orden-actions" *ngIf="orden.estatus === 'ENVIADA'">
           <button
@@ -134,7 +51,7 @@
             ✕ Rechazar
           </button>
         </div>
-      </div>
+      </app-orden-card>
 
       <app-paginador
         [page]="page()"
@@ -146,96 +63,8 @@
       ></app-paginador>
     </div>
 
-    <!-- BITÁCORA (S9) -->
-    <div class="bitacora-section" *ngIf="tabActivo() === 'bitacora'">
-      <h2>Bitácora de Operaciones</h2>
-
-      <div class="bitacora-filtros">
-        <label class="filtro">
-          <span>Folio</span>
-          <input
-            type="text"
-            class="input"
-            placeholder="Buscar folio..."
-            [value]="filtrosBitacora().folio ?? ''"
-            (change)="onFiltroBitacoraChange('folio', $any($event.target).value)"
-          />
-        </label>
-        <label class="filtro">
-          <span>Desde</span>
-          <input
-            type="date"
-            class="input"
-            [value]="filtrosBitacora().fechaDesde ?? ''"
-            (change)="onFiltroBitacoraChange('fechaDesde', $any($event.target).value)"
-          />
-        </label>
-        <label class="filtro">
-          <span>Hasta</span>
-          <input
-            type="date"
-            class="input"
-            [value]="filtrosBitacora().fechaHasta ?? ''"
-            (change)="onFiltroBitacoraChange('fechaHasta', $any($event.target).value)"
-          />
-        </label>
-        <button type="button" class="btn btn-secondary" (click)="limpiarFiltrosBitacora()">Limpiar</button>
-      </div>
-
-      <div *ngIf="!cargandoBitacora() && registrosBitacora().length === 0" class="empty-state">
-        <p>No hay registros en la bitácora que coincidan con los filtros</p>
-      </div>
-
-      <div class="tabla-wrapper" *ngIf="registrosBitacora().length > 0">
-        <table class="tabla-bitacora">
-          <thead>
-            <tr>
-              <th>Fecha</th>
-              <th>Folio</th>
-              <th>Usuario</th>
-              <th>Operación</th>
-              <th>Transición</th>
-              <th>Detalle</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let registro of registrosBitacora()">
-              <td class="nowrap">{{ registro.fechaActividad | date: 'dd/MM/yyyy HH:mm' }}</td>
-              <td>
-                <button
-                  type="button"
-                  class="folio-link"
-                  title="Copiar folio"
-                  (click)="copiarFolio(registro.folio)"
-                >{{ registro.folio }}</button>
-              </td>
-              <td>
-                <div>{{ registro.usuario }}</div>
-                <small class="text-muted">{{ registro.email }}</small>
-              </td>
-              <td>
-                <span class="operacion" [class]="'operacion op-' + registro.operacion.toLowerCase()">{{ registro.operacion }}</span>
-              </td>
-              <td class="nowrap">
-                <span *ngIf="registro.estadoAnterior; else sinAnterior">{{ registro.estadoAnterior }}</span>
-                <ng-template #sinAnterior><span class="text-muted">—</span></ng-template>
-                → {{ registro.estadoNuevo }}
-              </td>
-              <td>{{ registro.detalle || '' }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <app-paginador
-        [page]="pageBitacora()"
-        [size]="sizeBitacora()"
-        [totalElements]="paginaBitacora()?.totalElements ?? 0"
-        [totalPages]="paginaBitacora()?.totalPages ?? 0"
-        (pageChange)="onPaginaBitacoraChange($event)"
-        (sizeChange)="onSizeBitacoraChange($event)"
-      ></app-paginador>
-    </div>
+    <!-- BITÁCORA (S9): se carga la primera vez que se abre el tab -->
+    <app-bitacora [activo]="tabActivo() === 'bitacora'"></app-bitacora>
 
     <!-- MODAL RECHAZAR -->
     <div *ngIf="showRejectForm()" class="modal-overlay" (click)="closeRejectForm()">
@@ -276,28 +105,4 @@
       </div>
     </div>
   </div>
-
-  <!-- MODAL SELECTOR DE AVATAR -->
-  <div *ngIf="showAvatarSelector()" class="modal-overlay" (click)="closeAvatarSelector()">
-    <div class="modal avatar-modal" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h2>Elegir Avatar</h2>
-        <button (click)="closeAvatarSelector()" class="btn-close-minimal">✕</button>
-      </div>
-      <div class="avatar-grid">
-        <button
-          *ngFor="let avatar of availableAvatars"
-          class="avatar-option"
-          [class.selected]="currentUser()?.avatar === avatar.value"
-          (click)="selectAvatar(avatar.value)"
-          [disabled]="savingAvatar()"
-          [title]="avatar.label"
-        >
-          <img [src]="avatar.image" [alt]="avatar.label" class="avatar-option-img">
-        </button>
-      </div>
-      <p *ngIf="savingAvatar()" class="saving-text">Guardando...</p>
-    </div>
-  </div>
-  </div><!-- /main-content -->
-</div><!-- /panel-layout -->
+</app-panel-layout>

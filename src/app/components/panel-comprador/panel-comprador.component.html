@@ -1,344 +1,17 @@
-<div class="panel-layout">
-  <!-- SIDEBAR -->
-  <aside class="sidebar" [class.open]="sidebarOpen()">
-    <div class="sidebar-content">
-      <div class="sidebar-header">
-        <button class="avatar-btn-large" (click)="openAvatarSelector()" title="Cambiar avatar">
-          <img *ngIf="currentUser()?.avatar" [src]="getAvatarImage(currentUser()!.avatar!)" class="avatar-img-large" alt="Avatar">
-          <span *ngIf="!currentUser()?.avatar" class="avatar-placeholder-large">👤</span>
-        </button>
-        <h3 class="sidebar-username">{{ currentUser()?.nombre }}</h3>
-        <div class="sidebar-userinfo">
-          <p>{{ currentUser()?.email }}</p>
-          <p class="sidebar-role">{{ currentUser()?.roles?.[0] }}</p>
-        </div>
-      </div>
-      <div class="sidebar-footer">
-        <button (click)="onLogout()" class="btn-logout-sidebar">
-          🚪 Cerrar Sesión
-        </button>
-      </div>
-    </div>
-  </aside>
-
-  <!-- OVERLAY para cerrar sidebar en móvil -->
-  <div class="sidebar-overlay" *ngIf="sidebarOpen()" (click)="toggleSidebar()"></div>
-
-  <!-- MAIN CONTENT -->
-  <div class="main-content">
-    <div class="header">
-      <div class="header-left">
-        <button class="menu-btn" (click)="toggleSidebar()">
-          <span class="menu-icon">☰</span>
-        </button>
-        <div class="title-section">
-          <h1>Panel del Comprador</h1>
-          <p class="subtitle">Gestión de Órdenes de Compra</p>
-        </div>
-      </div>
-    </div>
-
+<app-panel-layout titulo="Panel del Comprador" subtitulo="Gestión de Órdenes de Compra">
   <div class="container">
     <!-- ALERTS -->
     <div *ngIf="success()" class="alert alert-success">{{ success() }}</div>
 
     <!-- BOTÓN CREAR ORDEN -->
     <div class="actions">
-      <button type="button" (click)="abrirNuevaOrden()" class="btn btn-primary">
+      <button type="button" (click)="onNuevaOrden()" class="btn btn-primary">
         ✚ Nueva Orden de Compra
       </button>
     </div>
 
-    <!-- MODAL CREAR / EDITAR ORDEN -->
-    <dialog
-      #ordenDialog
-      class="orden-dialog"
-      aria-labelledby="orden-dialog-titulo"
-      (cancel)="onDialogCancel($event)"
-      (click)="onDialogClick($event)"
-      (close)="onDialogClose()"
-    >
-      <form [formGroup]="ordenForm" (ngSubmit)="onCreateOrden()" class="form dialog-form">
-        <div class="modal-header">
-          <h2 id="orden-dialog-titulo">{{ enCorreccion() ? 'Corregir Orden' : (ordenEnEdicion() ? 'Editar Orden' : 'Nueva Orden') }}</h2>
-          <button
-            type="button"
-            class="btn-cerrar"
-            aria-label="Cerrar"
-            [disabled]="loading()"
-            (click)="solicitarCierre()"
-          >
-            ✕
-          </button>
-        </div>
-
-        <div class="modal-body">
-          <!-- MOTIVO DEL RECHAZO (solo al corregir una RECHAZADA) -->
-          <div class="motivo-rechazo motivo-rechazo-modal" role="note" *ngIf="enCorreccion() && ordenEnEdicion()?.motivoRechazo">
-            <p class="motivo-label">📋 Motivo del Rechazo:</p>
-            <p class="motivo-texto">{{ ordenEnEdicion()?.motivoRechazo }}</p>
-          </div>
-
-          <!-- DATOS BÁSICOS -->
-          <div class="form-row">
-            <div class="form-group">
-              <label>Proveedor *</label>
-              <input
-                type="text"
-                formControlName="proveedor"
-                placeholder="Nombre del proveedor"
-                class="input"
-                maxlength="150"
-              />
-            </div>
-          </div>
-
-          <div class="form-row">
-            <div class="form-group">
-              <label>Fecha de Solicitud *</label>
-              <input type="date" formControlName="fechaSolicitud" class="input" />
-            </div>
-
-            <div class="form-group">
-              <label>Fecha Requerida *</label>
-              <input type="date" formControlName="fechaRequerida" class="input" />
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label>Observaciones</label>
-            <textarea
-              formControlName="observaciones"
-              placeholder="Notas adicionales..."
-              class="input textarea"
-              maxlength="500"
-              rows="3"
-            ></textarea>
-          </div>
-
-          <!-- TIPO DE ORDEN CALCULADO -->
-          <div class="tipo-calculado" *ngIf="tipoOrdenCalculado()">
-            <span class="badge" [ngClass]="'badge-' + tipoOrdenCalculado()!.toLowerCase()">
-              📋 Tipo: {{ tipoOrdenCalculado() }}
-            </span>
-          </div>
-
-          <!-- PARTIDAS DE MATERIAL -->
-          <div class="partidas-section">
-            <div class="partidas-header">
-              <h3>Partidas de Material</h3>
-              <button
-                type="button"
-                (click)="addPartidaMaterial()"
-                class="btn btn-small btn-secondary"
-              >
-                ✚ Agregar Material
-              </button>
-            </div>
-
-            <div *ngIf="partidasMaterial.length === 0" class="empty-state">
-              <p>Sin partidas de material</p>
-            </div>
-
-            <div *ngFor="let partida of partidasMaterial.controls; let i = index" class="partida-card">
-              <div class="partida-header">
-                <h4>Material {{ i + 1 }}</h4>
-                <button
-                  type="button"
-                  (click)="removePartidaMaterial(i)"
-                  class="btn btn-small btn-danger"
-                >
-                  ✕ Eliminar
-                </button>
-              </div>
-
-              <div [formGroup]="getPartidaMaterialAsFormGroup(i)">
-                <div class="form-row">
-                  <div class="form-group">
-                    <label>Descripción *</label>
-                    <input
-                      type="text"
-                      formControlName="descripcion"
-                      placeholder="Material a comprar"
-                      class="input"
-                      maxlength="200"
-                    />
-                  </div>
-
-                  <div class="form-group">
-                    <label>Cantidad *</label>
-                    <input
-                      type="text"
-                      inputmode="decimal"
-                      appSoloDecimal
-                      formControlName="cantidad"
-                      placeholder="0.000"
-                      class="input"
-                    />
-                  </div>
-
-                  <div class="form-group">
-                    <label>Unidad *</label>
-                    <select formControlName="unidad" class="input">
-                      <option value="PZA">Pieza (PZA)</option>
-                      <option value="KG">Kilogramo (KG)</option>
-                      <option value="LT">Litro (LT)</option>
-                      <option value="M">Metro (M)</option>
-                      <option value="CAJA">Caja (CAJA)</option>
-                    </select>
-                  </div>
-
-                  <div class="form-group">
-                    <label>Precio Unitario *</label>
-                    <input
-                      type="text"
-                      inputmode="decimal"
-                      appSoloDecimal
-                      formControlName="precioUnitario"
-                      placeholder="0.00"
-                      class="input"
-                    />
-                  </div>
-                </div>
-                <div class="importe-partida">Importe: ${{ importesMaterial()[i] | number: '1.2-2' }}</div>
-              </div>
-            </div>
-          </div>
-
-          <!-- PARTIDAS DE HORAS -->
-          <div class="partidas-section">
-            <div class="partidas-header">
-              <h3>Partidas de Horas/Servicios</h3>
-              <button
-                type="button"
-                (click)="addPartidaHoras()"
-                class="btn btn-small btn-secondary"
-              >
-                ✚ Agregar Servicio
-              </button>
-            </div>
-
-            <div *ngIf="partidasHoras.length === 0" class="empty-state">
-              <p>Sin partidas de horas</p>
-            </div>
-
-            <div *ngFor="let partida of partidasHoras.controls; let i = index" class="partida-card">
-              <div class="partida-header">
-                <h4>Servicio {{ i + 1 }}</h4>
-                <button
-                  type="button"
-                  (click)="removePartidaHoras(i)"
-                  class="btn btn-small btn-danger"
-                >
-                  ✕ Eliminar
-                </button>
-              </div>
-
-              <div [formGroup]="getPartidaHorasAsFormGroup(i)">
-                <div class="form-row">
-                  <div class="form-group">
-                    <label>Actividad *</label>
-                    <input
-                      type="text"
-                      formControlName="actividad"
-                      placeholder="Descripción del servicio"
-                      class="input"
-                      maxlength="200"
-                    />
-                  </div>
-
-                  <div class="form-group">
-                    <label>Persona/Contratista *</label>
-                    <input
-                      type="text"
-                      formControlName="persona"
-                      placeholder="Nombre"
-                      class="input"
-                      maxlength="100"
-                    />
-                  </div>
-
-                  <div class="form-group">
-                    <label>Horas *</label>
-                    <input
-                      type="text"
-                      inputmode="decimal"
-                      appSoloDecimal
-                      formControlName="horas"
-                      placeholder="0.00"
-                      class="input"
-                    />
-                  </div>
-
-                  <div class="form-group">
-                    <label>Tarifa por Hora *</label>
-                    <input
-                      type="text"
-                      inputmode="decimal"
-                      appSoloDecimal
-                      formControlName="tarifaHora"
-                      placeholder="0.00"
-                      class="input"
-                    />
-                  </div>
-                </div>
-                <div class="importe-partida">Importe: ${{ importesHoras()[i] | number: '1.2-2' }}</div>
-              </div>
-            </div>
-          </div>
-
-          <!-- TOTALES -->
-          <div class="totales-form">
-            <div class="total-linea">
-              <span class="label">Subtotal:</span>
-              <span class="subtotal-valor">${{ totales().subtotal | number: '1.2-2' }}</span>
-            </div>
-            <div class="total-linea">
-              <span class="label">IVA (16%):</span>
-              <span class="iva-valor">${{ totales().iva | number: '1.2-2' }}</span>
-            </div>
-            <div class="total-linea total-final">
-              <span class="label">Total:</span>
-              <span class="total-valor amount">${{ totales().total | number: '1.2-2' }}</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- CONFIRMACIÓN DE DESCARTE -->
-        <div *ngIf="confirmarDescarte()" class="confirmar-descarte" role="alert">
-          <span>Hay cambios sin guardar. ¿Descartarlos?</span>
-          <div class="confirmar-acciones">
-            <button type="button" class="btn btn-small btn-secondary" (click)="seguirEditando()">
-              Seguir editando
-            </button>
-            <button type="button" class="btn btn-small btn-danger" (click)="descartarCambios()">
-              Descartar cambios
-            </button>
-          </div>
-        </div>
-
-        <!-- BOTONES -->
-        <div class="form-actions modal-footer">
-          <button
-            type="submit"
-            [disabled]="ordenForm.invalid || loading() || !tipoOrdenCalculado()"
-            class="btn btn-primary btn-large"
-          >
-            {{ ordenEnEdicion()
-                ? (loading() ? 'Guardando...' : '✓ Guardar Cambios')
-                : (loading() ? 'Creando...' : '✓ Crear Orden') }}
-          </button>
-          <button
-            type="button"
-            (click)="solicitarCierre()"
-            [disabled]="loading()"
-            class="btn btn-secondary btn-large"
-          >
-            Cancelar
-          </button>
-        </div>
-      </form>
-    </dialog>
+    <!-- MODAL CREAR / EDITAR / CORREGIR ORDEN -->
+    <app-orden-form-dialog (guardando)="success.set('')" (guardada)="onOrdenGuardada($event)"></app-orden-form-dialog>
 
     <!-- LISTA DE ÓRDENES (paginada y filtrada en el backend) -->
     <div class="ordenes-section">
@@ -350,47 +23,13 @@
         <p>No hay órdenes que coincidan con los filtros</p>
       </div>
 
-      <div
+      <app-orden-card
         *ngFor="let orden of ordenes()"
-        class="orden-card"
+        [orden]="orden"
         [class.orden-rechazada]="orden.estatus === 'RECHAZADA'"
       >
-        <div class="orden-header">
-          <div>
-            <h3>{{ orden.folio }}</h3>
-            <p class="text-muted">{{ orden.proveedor }}</p>
-          </div>
-          <div class="orden-status" [class]="'status-' + orden.estatus.toLowerCase()">
-            {{ orden.estatus }}
-          </div>
-        </div>
-
-        <div class="orden-details">
-          <div class="detail">
-            <span class="label">Tipo:</span>
-            <span>{{ orden.tipo }}</span>
-          </div>
-          <div class="detail">
-            <span class="label">Solicitud:</span>
-            <span>{{ orden.fechaSolicitud | date: 'dd/MM/yyyy' }}</span>
-          </div>
-          <div class="detail">
-            <span class="label">Requerida:</span>
-            <span>{{ orden.fechaRequerida | date: 'dd/MM/yyyy' }}</span>
-          </div>
-          <div class="detail">
-            <span class="label">Total:</span>
-            <span class="amount">${{ orden.total | number: '1.2-2' }}</span>
-          </div>
-        </div>
-
-        <app-orden-partidas [orden]="orden"></app-orden-partidas>
-
         <!-- MOTIVO (solo RECHAZADA) -->
-        <div class="motivo-rechazo" *ngIf="orden.estatus === 'RECHAZADA' && orden.motivoRechazo">
-          <p class="motivo-label">📋 Motivo del Rechazo:</p>
-          <p class="motivo-texto">{{ orden.motivoRechazo }}</p>
-        </div>
+        <app-motivo-rechazo *ngIf="orden.estatus === 'RECHAZADA' && orden.motivoRechazo" [motivo]="orden.motivoRechazo"></app-motivo-rechazo>
 
         <!-- EDITAR / ENVIAR / ELIMINAR (solo BORRADOR) -->
         <div class="orden-actions" *ngIf="orden.estatus === 'BORRADOR'">
@@ -417,21 +56,6 @@
           </button>
         </div>
 
-        <!-- APROBACIÓN Y EXPORTAR PDF (solo APROBADA) -->
-        <p class="aprobacion" *ngIf="orden.estatus === 'APROBADA' && orden.usuarioAprobacion && orden.fechaAprobacion">
-          Aprobada por {{ orden.usuarioAprobacion }} el {{ orden.fechaAprobacion | date: 'dd/MM/yyyy' }}
-        </p>
-        <div class="orden-actions" *ngIf="orden.estatus === 'APROBADA'">
-          <button
-            type="button"
-            (click)="onExportarPdf(orden)"
-            [disabled]="exportando(orden.id)"
-            class="btn btn-secondary btn-pdf"
-          >
-            {{ exportando(orden.id) ? 'Generando...' : '📄 Exportar PDF' }}
-          </button>
-        </div>
-
         <!-- CORREGIR (solo RECHAZADA) -->
         <div class="orden-actions" *ngIf="orden.estatus === 'RECHAZADA'">
           <button
@@ -442,7 +66,7 @@
             ✎ Corregir
           </button>
         </div>
-      </div>
+      </app-orden-card>
 
       <app-paginador
         [page]="page()"
@@ -454,28 +78,4 @@
       ></app-paginador>
     </div>
   </div>
-
-  <!-- MODAL SELECTOR DE AVATAR -->
-  <div *ngIf="showAvatarSelector()" class="modal-overlay" (click)="closeAvatarSelector()">
-    <div class="modal avatar-modal" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h2>Elegir Avatar</h2>
-        <button (click)="closeAvatarSelector()" class="btn-close-minimal">✕</button>
-      </div>
-      <div class="avatar-grid">
-        <button
-          *ngFor="let avatar of availableAvatars"
-          class="avatar-option"
-          [class.selected]="currentUser()?.avatar === avatar.value"
-          (click)="selectAvatar(avatar.value)"
-          [disabled]="savingAvatar()"
-          [title]="avatar.label"
-        >
-          <img [src]="avatar.image" [alt]="avatar.label" class="avatar-option-img">
-        </button>
-      </div>
-      <p *ngIf="savingAvatar()" class="saving-text">Guardando...</p>
-    </div>
-  </div>
-  </div><!-- /main-content -->
-</div><!-- /panel-layout -->
+</app-panel-layout>
