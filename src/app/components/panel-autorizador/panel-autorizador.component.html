@@ -264,8 +264,8 @@
       </div>
       <div class="avatar-grid">
         <button
-          *ngFor="let avatar of availableAvatars; let i = index"
-          class="avatar-option avatar-bg-{{i}}"
+          *ngFor="let avatar of availableAvatars"
+          class="avatar-option"
           [class.selected]="currentUser()?.avatar === avatar.value"
           (click)="selectAvatar(avatar.value)"
           [disabled]="savingAvatar()"
