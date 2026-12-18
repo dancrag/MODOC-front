@@ -1,13 +1,13 @@
-import { Component, Injector, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, Injector, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { OrdenService } from '../../services/orden.service';
 import { NotificationService } from '../../services/notification.service';
-import { Subscription } from 'rxjs';
 import { BitacoraService } from '../../services/bitacora.service';
-import { Bitacora, EstadusOrden, FiltrosBitacora, FiltrosOrden, Orden, Pagina } from '../../models';
+import { Bitacora, EstadusOrden, FiltrosBitacora, FiltrosOrden, Orden } from '../../models';
+import { crearListadoPaginado } from '../../utils/listado-paginado';
 import { OrdenCardComponent } from '../orden-card/orden-card.component';
 import { FiltrosOrdenesComponent } from '../filtros-ordenes/filtros-ordenes.component';
 import { PaginadorComponent } from '../paginador/paginador.component';
@@ -32,24 +32,39 @@ export class PanelAutorizadorComponent implements OnInit {
   readonly tabActivo = signal<'ordenes' | 'bitacora'>('ordenes');
 
   /** S9: estado del listado paginado de la bitácora. */
-  readonly filtrosBitacora = signal<FiltrosBitacora>({});
-  readonly pageBitacora = signal(0);
-  readonly sizeBitacora = signal(10);
-  readonly paginaBitacora = signal<Pagina<Bitacora> | null>(null);
-  readonly cargandoBitacora = signal(false);
-  readonly registrosBitacora = computed(() => this.paginaBitacora()?.content ?? []);
-  private cargaBitacora?: Subscription;
+  /** Sin retroceso de página vacía (comportamiento previo de la bitácora). */
+  private readonly listadoBitacora = crearListadoPaginado<Bitacora, FiltrosBitacora>(
+    // Se resuelve bajo demanda: el servicio solo se necesita al abrir el tab Bitácora.
+    (filtros, page, size) => this.injector.get(BitacoraService).getBitacoraPaginada(filtros, page, size),
+    {
+      filtros: {},
+      retrocederSiVacia: false,
+      onError: (err) => this.notifications.errorHttp('Error al cargar la bitácora', err)
+    }
+  );
+  readonly filtrosBitacora = this.listadoBitacora.filtros;
+  readonly pageBitacora = this.listadoBitacora.page;
+  readonly sizeBitacora = this.listadoBitacora.size;
+  readonly paginaBitacora = this.listadoBitacora.pagina;
+  readonly cargandoBitacora = this.listadoBitacora.cargando;
+  readonly registrosBitacora = this.listadoBitacora.items;
   private bitacoraCargada = false;
 
   readonly currentUser = this.authService.currentUser;
   /** Estado del listado paginado; el filtro de estado inicia en ENVIADA pero es libre. */
-  readonly filtros = signal<FiltrosOrden>({ estatus: EstadusOrden.ENVIADA });
-  readonly page = signal(0);
-  readonly size = signal(10);
-  readonly pagina = signal<Pagina<Orden> | null>(null);
-  readonly cargando = signal(false);
-  readonly ordenes = computed(() => this.pagina()?.content ?? []);
-  private cargaActual?: Subscription;
+  private readonly listado = crearListadoPaginado<Orden, FiltrosOrden>(
+    (filtros, page, size) => this.ordenService.getOrdenesPaginadas(filtros, page, size),
+    {
+      filtros: { estatus: EstadusOrden.ENVIADA },
+      onError: (err) => this.notifications.errorHttp('Error al cargar las órdenes', err)
+    }
+  );
+  readonly filtros = this.listado.filtros;
+  readonly page = this.listado.page;
+  readonly size = this.listado.size;
+  readonly pagina = this.listado.pagina;
+  readonly cargando = this.listado.cargando;
+  readonly ordenes = this.listado.items;
 
   readonly loading = signal(false);
   readonly success = signal('');
@@ -72,44 +87,21 @@ export class PanelAutorizadorComponent implements OnInit {
 
   /** Carga (o recarga) la página actual con los filtros vigentes. */
   loadOrdenes(): void {
-    this.cargaActual?.unsubscribe();
-    this.cargando.set(true);
-    this.cargaActual = this.ordenService.getOrdenesPaginadas(this.filtros(), this.page(), this.size()).subscribe({
-      next: (pagina) => {
-        // Si la página quedó vacía (p. ej. tras aprobar la última) se retrocede una.
-        if (pagina.content.length === 0 && this.page() > 0) {
-          this.page.update(p => p - 1);
-          this.loadOrdenes();
-          return;
-        }
-        this.pagina.set(pagina);
-        this.cargando.set(false);
-      },
-      error: (err) => {
-        this.notifications.errorHttp('Error al cargar las órdenes', err);
-        this.pagina.set(null);
-        this.cargando.set(false);
-      }
-    });
+    this.listado.cargar();
   }
 
   /** Cambiar cualquier filtro vuelve a la primera página. */
   onFiltrosChange(filtros: FiltrosOrden): void {
-    this.filtros.set(filtros);
-    this.page.set(0);
-    this.loadOrdenes();
+    this.listado.cambiarFiltros(filtros);
   }
 
   onPaginaChange(page: number): void {
-    this.page.set(page);
-    this.loadOrdenes();
+    this.listado.cambiarPagina(page);
   }
 
   /** Cambiar el tamaño de página vuelve a la primera página. */
   onSizeChange(size: number): void {
-    this.size.set(size);
-    this.page.set(0);
-    this.loadOrdenes();
+    this.listado.cambiarTamano(size);
   }
 
   /** S6: cambia de tab; la bitácora se carga la primera vez que se abre. */
@@ -123,47 +115,28 @@ export class PanelAutorizadorComponent implements OnInit {
   /** S9: carga (o recarga) la página actual de la bitácora con los filtros vigentes. */
   loadBitacora(): void {
     this.bitacoraCargada = true;
-    this.cargaBitacora?.unsubscribe();
-    this.cargandoBitacora.set(true);
-    // Se resuelve bajo demanda: el servicio solo se necesita al abrir el tab Bitácora.
-    const bitacoraService = this.injector.get(BitacoraService);
-    this.cargaBitacora = bitacoraService
-      .getBitacoraPaginada(this.filtrosBitacora(), this.pageBitacora(), this.sizeBitacora())
-      .subscribe({
-        next: (pagina) => {
-          this.paginaBitacora.set(pagina);
-          this.cargandoBitacora.set(false);
-        },
-        error: (err) => {
-          this.notifications.errorHttp('Error al cargar la bitácora', err);
-          this.paginaBitacora.set(null);
-          this.cargandoBitacora.set(false);
-        }
-      });
+    this.listadoBitacora.cargar();
   }
 
   /** S9: cambiar un filtro de la bitácora vuelve a la primera página. */
   onFiltroBitacoraChange(campo: 'folio' | 'fechaDesde' | 'fechaHasta', valor: string): void {
-    this.filtrosBitacora.update(f => ({ ...f, [campo]: valor || undefined }));
-    this.pageBitacora.set(0);
-    this.loadBitacora();
+    this.bitacoraCargada = true;
+    this.listadoBitacora.cambiarFiltros({ ...this.filtrosBitacora(), [campo]: valor || undefined });
   }
 
   limpiarFiltrosBitacora(): void {
-    this.filtrosBitacora.set({});
-    this.pageBitacora.set(0);
-    this.loadBitacora();
+    this.bitacoraCargada = true;
+    this.listadoBitacora.cambiarFiltros({});
   }
 
   onPaginaBitacoraChange(page: number): void {
-    this.pageBitacora.set(page);
-    this.loadBitacora();
+    this.bitacoraCargada = true;
+    this.listadoBitacora.cambiarPagina(page);
   }
 
   onSizeBitacoraChange(size: number): void {
-    this.sizeBitacora.set(size);
-    this.pageBitacora.set(0);
-    this.loadBitacora();
+    this.bitacoraCargada = true;
+    this.listadoBitacora.cambiarTamano(size);
   }
 
   /** S9: click en folio lo copia al portapapeles. */

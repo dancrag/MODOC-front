@@ -1,11 +1,11 @@
-import { Component, OnInit, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, OnInit, inject, signal, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { OrdenService } from '../../services/orden.service';
 import { NotificationService } from '../../services/notification.service';
-import { Subscription } from 'rxjs';
-import { FiltrosOrden, Orden, Pagina, EstadusOrden } from '../../models';
+import { FiltrosOrden, Orden, EstadusOrden } from '../../models';
+import { crearListadoPaginado } from '../../utils/listado-paginado';
 import { OrdenCardComponent } from '../orden-card/orden-card.component';
 import { FiltrosOrdenesComponent } from '../filtros-ordenes/filtros-ordenes.component';
 import { PaginadorComponent } from '../paginador/paginador.component';
@@ -28,13 +28,16 @@ export class PanelCompradorComponent implements OnInit {
   readonly currentUser = this.authService.currentUser;
 
   /** Estado del listado paginado (una sola lista; las rechazadas se ven filtrando por estado). */
-  readonly filtros = signal<FiltrosOrden>({});
-  readonly page = signal(0);
-  readonly size = signal(10);
-  readonly pagina = signal<Pagina<Orden> | null>(null);
-  readonly cargando = signal(false);
-  readonly ordenes = computed(() => this.pagina()?.content ?? []);
-  private cargaActual?: Subscription;
+  private readonly listado = crearListadoPaginado<Orden, FiltrosOrden>(
+    (filtros, page, size) => this.ordenService.getOrdenesPaginadas(filtros, page, size),
+    { filtros: {}, onError: (err) => this.notifications.errorHttp('Error al cargar las órdenes', err) }
+  );
+  readonly filtros = this.listado.filtros;
+  readonly page = this.listado.page;
+  readonly size = this.listado.size;
+  readonly pagina = this.listado.pagina;
+  readonly cargando = this.listado.cargando;
+  readonly ordenes = this.listado.items;
 
   readonly loading = signal(false);
   readonly success = signal('');
@@ -52,44 +55,21 @@ export class PanelCompradorComponent implements OnInit {
 
   /** Carga (o recarga) la página actual con los filtros vigentes. */
   loadOrdenes(): void {
-    this.cargaActual?.unsubscribe();
-    this.cargando.set(true);
-    this.cargaActual = this.ordenService.getOrdenesPaginadas(this.filtros(), this.page(), this.size()).subscribe({
-      next: (pagina) => {
-        // Si la página quedó vacía (p. ej. tras un cambio de estado) se retrocede una.
-        if (pagina.content.length === 0 && this.page() > 0) {
-          this.page.update(p => p - 1);
-          this.loadOrdenes();
-          return;
-        }
-        this.pagina.set(pagina);
-        this.cargando.set(false);
-      },
-      error: (err) => {
-        this.notifications.errorHttp('Error al cargar las órdenes', err);
-        this.pagina.set(null);
-        this.cargando.set(false);
-      }
-    });
+    this.listado.cargar();
   }
 
   /** Cambiar cualquier filtro vuelve a la primera página. */
   onFiltrosChange(filtros: FiltrosOrden): void {
-    this.filtros.set(filtros);
-    this.page.set(0);
-    this.loadOrdenes();
+    this.listado.cambiarFiltros(filtros);
   }
 
   onPaginaChange(page: number): void {
-    this.page.set(page);
-    this.loadOrdenes();
+    this.listado.cambiarPagina(page);
   }
 
   /** Cambiar el tamaño de página vuelve a la primera página. */
   onSizeChange(size: number): void {
-    this.size.set(size);
-    this.page.set(0);
-    this.loadOrdenes();
+    this.listado.cambiarTamano(size);
   }
 
   /** Abre el modal con una orden nueva y vacía. */
