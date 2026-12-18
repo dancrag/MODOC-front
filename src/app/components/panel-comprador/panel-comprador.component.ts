@@ -7,13 +7,14 @@ import { AuthService } from '../../services/auth.service';
 import { OrdenService } from '../../services/orden.service';
 import { NotificationService } from '../../services/notification.service';
 import { Subscription } from 'rxjs';
-import { Avatar, AVATAR_IMAGES, AVATAR_LABELS, FiltrosOrden, Orden, Pagina, TipoOrden, Unidad, EstadusOrden } from '../../models';
+import { FiltrosOrden, Orden, Pagina, TipoOrden, Unidad, EstadusOrden } from '../../models';
 import { calcularImporte, extraerPartidas } from '../../utils/importes';
 import { fechaLocalISO } from '../../utils/fechas';
 import { SoloDecimalDirective } from '../../directives/solo-decimal.directive';
 import { OrdenPartidasComponent } from '../orden-partidas/orden-partidas.component';
 import { FiltrosOrdenesComponent } from '../filtros-ordenes/filtros-ordenes.component';
 import { PaginadorComponent } from '../paginador/paginador.component';
+import { PanelLayoutComponent } from '../panel-layout/panel-layout.component';
 import { DESCARGAR_ARCHIVO } from '../../utils/descarga';
 
 const IVA_TASA = 0.16;
@@ -21,7 +22,7 @@ const IVA_TASA = 0.16;
 @Component({
   selector: 'app-panel-comprador',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, OrdenPartidasComponent, SoloDecimalDirective, FiltrosOrdenesComponent, PaginadorComponent],
+  imports: [CommonModule, ReactiveFormsModule, OrdenPartidasComponent, SoloDecimalDirective, FiltrosOrdenesComponent, PaginadorComponent, PanelLayoutComponent],
   templateUrl: './panel-comprador.component.html',
   styleUrls: ['./panel-comprador.component.css']
 })
@@ -52,17 +53,6 @@ export class PanelCompradorComponent implements OnInit {
   /** Barra de confirmación "Hay cambios sin guardar" dentro del modal. */
   readonly confirmarDescarte = signal(false);
 
-  // Sidebar
-  readonly sidebarOpen = signal(false);
-
-  // Avatar selector
-  readonly showAvatarSelector = signal(false);
-  readonly savingAvatar = signal(false);
-  readonly availableAvatars = Object.values(Avatar).map(value => ({
-    value,
-    image: AVATAR_IMAGES[value],
-    label: AVATAR_LABELS[value]
-  }));
 
   private readonly ordenDialog = viewChild<ElementRef<HTMLDialogElement>>('ordenDialog');
   /** Partidas agregadas/eliminadas desde que se abrió el modal (FormArray no marca dirty). */
@@ -566,44 +556,6 @@ export class PanelCompradorComponent implements OnInit {
       error: (err) => {
         terminar();
         this.notifications.errorHttp('Error al exportar el PDF', err);
-      }
-    });
-  }
-
-  onLogout(): void {
-    this.authService.logout();
-    this.router.navigate(['/login']);
-  }
-
-  // Sidebar
-  toggleSidebar(): void {
-    this.sidebarOpen.update(v => !v);
-  }
-
-  // Avatar methods
-  getAvatarImage(avatar: Avatar): string {
-    return AVATAR_IMAGES[avatar];
-  }
-
-  openAvatarSelector(): void {
-    this.showAvatarSelector.set(true);
-  }
-
-  closeAvatarSelector(): void {
-    this.showAvatarSelector.set(false);
-  }
-
-  selectAvatar(avatar: Avatar): void {
-    this.savingAvatar.set(true);
-    this.authService.updateAvatar(avatar).subscribe({
-      next: () => {
-        this.savingAvatar.set(false);
-        this.closeAvatarSelector();
-        this.notifications.success('✓ Avatar actualizado');
-      },
-      error: (err) => {
-        this.savingAvatar.set(false);
-        this.notifications.errorHttp('Error al actualizar el avatar', err);
       }
     });
   }

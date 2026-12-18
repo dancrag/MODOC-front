@@ -105,6 +105,15 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
     return { subtotal: txt('.subtotal-valor'), iva: txt('.iva-valor'), total: txt('.total-valor') };
   }
 
+  it('usa app-panel-layout con título "Panel del Comprador" y su contenido dentro', async () => {
+    await setup();
+    const layout = el.querySelector('app-panel-layout')!;
+    expect(layout.querySelector('.header h1')?.textContent?.trim()).toBe('Panel del Comprador');
+    expect(layout.querySelector('.header .subtitle')?.textContent?.trim()).toBe('Gestión de Órdenes de Compra');
+    expect(layout.querySelector('.main-content .ordenes-section')).toBeTruthy();
+    expect(layout.querySelector('.main-content dialog.orden-dialog')).toBeTruthy();
+  });
+
   it('S10: muestra el importe de cada partida de material y de horas', async () => {
     await setup();
     openForm();

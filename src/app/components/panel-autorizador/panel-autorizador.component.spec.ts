@@ -52,6 +52,16 @@ describe('PanelAutorizadorComponent — detalle de partidas', () => {
     fixture.detectChanges();
   }
 
+  it('usa app-panel-layout con título "Panel del Autorizador" y sus tabs dentro', async () => {
+    await setup([enviada]);
+    render();
+    const layout = el.querySelector('app-panel-layout')!;
+    expect(layout.querySelector('.header h1')?.textContent?.trim()).toBe('Panel del Autorizador');
+    expect(layout.querySelector('.header .subtitle')?.textContent?.trim()).toBe('Revisión y Aprobación de Órdenes');
+    expect(layout.querySelector('.main-content nav.tabs')).toBeTruthy();
+    expect(layout.querySelector('.main-content .orden-card')).toBeTruthy();
+  });
+
   it('S15: la tarjeta ENVIADA muestra el toggle oculto y al desplegar sus partidas y subtotal', async () => {
     await setup([enviada]);
     render();

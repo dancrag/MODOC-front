@@ -7,16 +7,17 @@ import { OrdenService } from '../../services/orden.service';
 import { NotificationService } from '../../services/notification.service';
 import { Subscription } from 'rxjs';
 import { BitacoraService } from '../../services/bitacora.service';
-import { Avatar, AVATAR_IMAGES, AVATAR_LABELS, Bitacora, EstadusOrden, FiltrosBitacora, FiltrosOrden, Orden, Pagina } from '../../models';
+import { Bitacora, EstadusOrden, FiltrosBitacora, FiltrosOrden, Orden, Pagina } from '../../models';
 import { OrdenPartidasComponent } from '../orden-partidas/orden-partidas.component';
 import { FiltrosOrdenesComponent } from '../filtros-ordenes/filtros-ordenes.component';
 import { PaginadorComponent } from '../paginador/paginador.component';
+import { PanelLayoutComponent } from '../panel-layout/panel-layout.component';
 import { DESCARGAR_ARCHIVO } from '../../utils/descarga';
 
 @Component({
   selector: 'app-panel-autorizador',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, OrdenPartidasComponent, FiltrosOrdenesComponent, PaginadorComponent],
+  imports: [CommonModule, ReactiveFormsModule, OrdenPartidasComponent, FiltrosOrdenesComponent, PaginadorComponent, PanelLayoutComponent],
   templateUrl: './panel-autorizador.component.html',
   styleUrls: ['./panel-autorizador.component.css']
 })
@@ -57,17 +58,6 @@ export class PanelAutorizadorComponent implements OnInit {
   readonly showRejectForm = signal(false);
   readonly selectedOrdenId = signal<number | null>(null);
 
-  // Sidebar
-  readonly sidebarOpen = signal(false);
-
-  // Avatar selector
-  readonly showAvatarSelector = signal(false);
-  readonly savingAvatar = signal(false);
-  readonly availableAvatars = Object.values(Avatar).map(value => ({
-    value,
-    image: AVATAR_IMAGES[value],
-    label: AVATAR_LABELS[value]
-  }));
 
   readonly rejectForm: FormGroup = this.fb.group({
     motivo: ['', [Validators.required, Validators.maxLength(500)]]
@@ -289,44 +279,6 @@ export class PanelAutorizadorComponent implements OnInit {
       error: (err) => {
         terminar();
         this.notifications.errorHttp('Error al exportar el PDF', err);
-      }
-    });
-  }
-
-  onLogout(): void {
-    this.authService.logout();
-    this.router.navigate(['/login']);
-  }
-
-  // Sidebar
-  toggleSidebar(): void {
-    this.sidebarOpen.update(v => !v);
-  }
-
-  // Avatar methods
-  getAvatarImage(avatar: Avatar): string {
-    return AVATAR_IMAGES[avatar];
-  }
-
-  openAvatarSelector(): void {
-    this.showAvatarSelector.set(true);
-  }
-
-  closeAvatarSelector(): void {
-    this.showAvatarSelector.set(false);
-  }
-
-  selectAvatar(avatar: Avatar): void {
-    this.savingAvatar.set(true);
-    this.authService.updateAvatar(avatar).subscribe({
-      next: () => {
-        this.savingAvatar.set(false);
-        this.closeAvatarSelector();
-        this.notifications.success('✓ Avatar actualizado');
-      },
-      error: (err) => {
-        this.savingAvatar.set(false);
-        this.notifications.errorHttp('Error al actualizar el avatar', err);
       }
     });
   }
