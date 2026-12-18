@@ -1,14 +1,40 @@
-<div class="panel">
-  <div class="header">
-    <div class="title-section">
-      <h1>Panel del Autorizador</h1>
-      <p class="subtitle">Revisión y Aprobación de Órdenes</p>
+<div class="panel-layout">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" [class.open]="sidebarOpen()">
+    <div class="sidebar-content">
+      <div class="sidebar-header">
+        <button class="avatar-btn-large" (click)="openAvatarSelector()" title="Cambiar avatar">
+          <img *ngIf="currentUser()?.avatar" [src]="getAvatarImage(currentUser()!.avatar!)" class="avatar-img-large" alt="Avatar">
+          <span *ngIf="!currentUser()?.avatar" class="avatar-placeholder-large">👤</span>
+        </button>
+        <h3 class="sidebar-username">{{ currentUser()?.nombre }}</h3>
+        <div class="sidebar-userinfo">
+          <p>{{ currentUser()?.email }}</p>
+          <p class="sidebar-role">{{ currentUser()?.roles?.[0] }}</p>
+        </div>
+      </div>
+      <div class="sidebar-footer">
+        <button (click)="onLogout()" class="btn-logout-sidebar">
+          🚪 Cerrar Sesión
+        </button>
+      </div>
     </div>
-    <div class="user-section">
-      <span class="user-info">{{ currentUser()?.nombre }}</span>
-      <button (click)="onLogout()" class="btn btn-logout">Cerrar Sesión</button>
+  </aside>
+
+  <div class="sidebar-overlay" *ngIf="sidebarOpen()" (click)="toggleSidebar()"></div>
+
+  <div class="main-content">
+    <div class="header">
+      <div class="header-left">
+        <button class="menu-btn" (click)="toggleSidebar()">
+          <span class="menu-icon">☰</span>
+        </button>
+        <div class="title-section">
+          <h1>Panel del Autorizador</h1>
+          <p class="subtitle">Revisión y Aprobación de Órdenes</p>
+        </div>
+      </div>
     </div>
-  </div>
 
   <!-- TABS (S6) -->
   <nav class="tabs" role="tablist">
@@ -250,4 +276,28 @@
       </div>
     </div>
   </div>
-</div>
+
+  <!-- MODAL SELECTOR DE AVATAR -->
+  <div *ngIf="showAvatarSelector()" class="modal-overlay" (click)="closeAvatarSelector()">
+    <div class="modal avatar-modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Elegir Avatar</h2>
+        <button (click)="closeAvatarSelector()" class="btn-close-minimal">✕</button>
+      </div>
+      <div class="avatar-grid">
+        <button
+          *ngFor="let avatar of availableAvatars"
+          class="avatar-option"
+          [class.selected]="currentUser()?.avatar === avatar.value"
+          (click)="selectAvatar(avatar.value)"
+          [disabled]="savingAvatar()"
+          [title]="avatar.label"
+        >
+          <img [src]="avatar.image" [alt]="avatar.label" class="avatar-option-img">
+        </button>
+      </div>
+      <p *ngIf="savingAvatar()" class="saving-text">Guardando...</p>
+    </div>
+  </div>
+  </div><!-- /main-content -->
+</div><!-- /panel-layout -->

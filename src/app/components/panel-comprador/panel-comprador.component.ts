@@ -7,7 +7,7 @@ import { AuthService } from '../../services/auth.service';
 import { OrdenService } from '../../services/orden.service';
 import { NotificationService } from '../../services/notification.service';
 import { Subscription } from 'rxjs';
-import { FiltrosOrden, Orden, Pagina, TipoOrden, Unidad, EstadusOrden } from '../../models';
+import { Avatar, AVATAR_IMAGES, AVATAR_LABELS, FiltrosOrden, Orden, Pagina, TipoOrden, Unidad, EstadusOrden } from '../../models';
 import { calcularImporte, extraerPartidas } from '../../utils/importes';
 import { fechaLocalISO } from '../../utils/fechas';
 import { SoloDecimalDirective } from '../../directives/solo-decimal.directive';
@@ -51,6 +51,18 @@ export class PanelCompradorComponent implements OnInit {
   readonly ordenEnEdicion = signal<Orden | null>(null);
   /** Barra de confirmación "Hay cambios sin guardar" dentro del modal. */
   readonly confirmarDescarte = signal(false);
+
+  // Sidebar
+  readonly sidebarOpen = signal(false);
+
+  // Avatar selector
+  readonly showAvatarSelector = signal(false);
+  readonly savingAvatar = signal(false);
+  readonly availableAvatars = Object.values(Avatar).map(value => ({
+    value,
+    image: AVATAR_IMAGES[value],
+    label: AVATAR_LABELS[value]
+  }));
 
   private readonly ordenDialog = viewChild<ElementRef<HTMLDialogElement>>('ordenDialog');
   /** Partidas agregadas/eliminadas desde que se abrió el modal (FormArray no marca dirty). */
@@ -468,6 +480,31 @@ export class PanelCompradorComponent implements OnInit {
   }
 
   /**
+   * Elimina una orden en estado BORRADOR (con confirmación)
+   */
+  onEliminar(orden: Orden): void {
+    if (!orden.id) return;
+
+    const confirmado = confirm(`¿Eliminar la orden ${orden.folio}? Esta acción no se puede deshacer.`);
+    if (!confirmado) return;
+
+    this.loading.set(true);
+    this.success.set('');
+
+    this.ordenService.deleteOrden(orden.id).subscribe({
+      next: () => {
+        this.success.set(`✓ Orden ${orden.folio} eliminada.`);
+        this.loading.set(false);
+        this.loadOrdenes();
+      },
+      error: (err) => {
+        this.loading.set(false);
+        this.notifications.errorHttp('Error al eliminar la orden', err);
+      }
+    });
+  }
+
+  /**
    * Corrige una orden rechazada: RECHAZADA → BORRADOR
    */
   onCorregir(orden: Orden): void {
@@ -526,5 +563,38 @@ export class PanelCompradorComponent implements OnInit {
   onLogout(): void {
     this.authService.logout();
     this.router.navigate(['/login']);
+  }
+
+  // Sidebar
+  toggleSidebar(): void {
+    this.sidebarOpen.update(v => !v);
+  }
+
+  // Avatar methods
+  getAvatarImage(avatar: Avatar): string {
+    return AVATAR_IMAGES[avatar];
+  }
+
+  openAvatarSelector(): void {
+    this.showAvatarSelector.set(true);
+  }
+
+  closeAvatarSelector(): void {
+    this.showAvatarSelector.set(false);
+  }
+
+  selectAvatar(avatar: Avatar): void {
+    this.savingAvatar.set(true);
+    this.authService.updateAvatar(avatar).subscribe({
+      next: () => {
+        this.savingAvatar.set(false);
+        this.closeAvatarSelector();
+        this.notifications.success('✓ Avatar actualizado');
+      },
+      error: (err) => {
+        this.savingAvatar.set(false);
+        this.notifications.errorHttp('Error al actualizar el avatar', err);
+      }
+    });
   }
 }

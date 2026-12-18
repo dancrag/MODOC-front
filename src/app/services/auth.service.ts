@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
 import { catchError, map, switchMap } from 'rxjs/operators';
-import { User } from '../models';
+import { Avatar, User } from '../models';
 
 /**
  * Error emitted by register() when the user was created but the automatic login failed.
@@ -17,6 +17,7 @@ interface LoginResponse {
   usuario: string;
   email: string;
   rol: string;
+  avatar?: Avatar;
 }
 
 @Injectable({
@@ -65,7 +66,8 @@ export class AuthService {
           id: response.usuario,
           nombre: response.usuario,
           email: response.email,
-          roles: [response.rol]
+          roles: [response.rol],
+          avatar: response.avatar
         };
 
         // Guardar token real generado por el backend
@@ -112,5 +114,23 @@ export class AuthService {
 
   isAuthenticated(): boolean {
     return !!this.getToken();
+  }
+
+  /**
+   * Actualiza el avatar del usuario autenticado
+   */
+  updateAvatar(avatar: Avatar): Observable<User> {
+    return this.http.put<{ avatar: Avatar }>(`${this.apiUrl}/avatar`, { avatar }).pipe(
+      map(response => {
+        const currentUser = this.currentUserState();
+        if (currentUser) {
+          const updatedUser: User = { ...currentUser, avatar: response.avatar };
+          localStorage.setItem(this.userKey, JSON.stringify(updatedUser));
+          this.currentUserState.set(updatedUser);
+          return updatedUser;
+        }
+        throw new Error('No hay usuario en sesión');
+      })
+    );
   }
 }
