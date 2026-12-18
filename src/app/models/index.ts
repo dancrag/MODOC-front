@@ -108,24 +108,24 @@ export interface FiltrosBitacora {
 }
 
 export enum Avatar {
-  HOMBRE_BIGOTE = 'HOMBRE_BIGOTE',
-  DINOSAURIO_LENTES = 'DINOSAURIO_LENTES',
+  SAMURAI = 'SAMURAI',
+  DINOSAURIO = 'DINOSAURIO',
   ROBOT = 'ROBOT',
-  PINGUINO_TATUAJES = 'PINGUINO_TATUAJES'
+  MARINERO = 'MARINERO'
 }
 
 export const AVATAR_IMAGES: Record<Avatar, string> = {
-  [Avatar.HOMBRE_BIGOTE]: 'assets/avatars/hombre-bigote.svg',
-  [Avatar.DINOSAURIO_LENTES]: 'assets/avatars/dinosaurio-lentes.svg',
-  [Avatar.ROBOT]: 'assets/avatars/robot.svg',
-  [Avatar.PINGUINO_TATUAJES]: 'assets/avatars/pinguino-tatuajes.svg'
+  [Avatar.SAMURAI]: 'assets/avatars/samurai.jpeg',
+  [Avatar.DINOSAURIO]: 'assets/avatars/dinosaurio.jpeg',
+  [Avatar.ROBOT]: 'assets/avatars/robot.jpeg',
+  [Avatar.MARINERO]: 'assets/avatars/marinero.jpeg'
 };
 
 export const AVATAR_LABELS: Record<Avatar, string> = {
-  [Avatar.HOMBRE_BIGOTE]: 'Hombre con bigote',
-  [Avatar.DINOSAURIO_LENTES]: 'Dinosaurio con lentes',
+  [Avatar.SAMURAI]: 'Samurai',
+  [Avatar.DINOSAURIO]: 'Dinosaurio',
   [Avatar.ROBOT]: 'Robot',
-  [Avatar.PINGUINO_TATUAJES]: 'Pingüino con tatuajes'
+  [Avatar.MARINERO]: 'Marinero'
 };
 
 export interface User {
