@@ -335,7 +335,14 @@ export class PanelCompradorComponent implements OnInit {
    */
   onEditar(orden: Orden): void {
     if (!orden.id || orden.estatus !== EstadusOrden.BORRADOR) return;
+    this.abrirEnFormulario(orden);
+  }
 
+  /** True cuando el modal edita una orden RECHAZADA (se guarda con /corregir). */
+  readonly enCorreccion = computed(() => this.ordenEnEdicion()?.estatus === EstadusOrden.RECHAZADA);
+
+  /** Precarga la orden en el formulario y abre el modal. */
+  private abrirEnFormulario(orden: Orden): void {
     this.success.set('');
     this.ordenEnEdicion.set(orden);
 
@@ -411,6 +418,11 @@ export class PanelCompradorComponent implements OnInit {
       iva,
       total
     };
+
+    if (this.enCorreccion()) {
+      this.guardarCorreccion(orden.id, ordenData, orden.folio);
+      return;
+    }
 
     this.ordenService.actualizarOrden(orden.id, ordenData).subscribe({
       next: (actualizada) => {
@@ -505,24 +517,22 @@ export class PanelCompradorComponent implements OnInit {
   }
 
   /**
-   * Corrige una orden rechazada: RECHAZADA → BORRADOR
+   * Abre una orden RECHAZADA en el modal para corregirla, mostrando el motivo del rechazo.
+   * El estatus no cambia hasta guardar: cancelar la deja RECHAZADA con su motivo.
    */
   onCorregir(orden: Orden): void {
-    if (!orden.id) return;
+    if (!orden.id || orden.estatus !== EstadusOrden.RECHAZADA) return;
+    this.abrirEnFormulario(orden);
+  }
 
-    this.loading.set(true);
-    this.success.set('');
-
-    // Crear copia con estatus BORRADOR
-    const ordenCorregida = { ...orden, estatus: EstadusOrden.BORRADOR, motivoRechazo: undefined };
-
-    this.ordenService.corregirOrden(orden.id, ordenCorregida).subscribe({
-      next: () => {
-        this.success.set(`✓ Orden ${orden.folio} volvió a BORRADOR. Puedes editarla nuevamente.`);
+  /** Envía los datos corregidos (PUT /corregir): el backend la pasa a BORRADOR. */
+  private guardarCorreccion(id: number, ordenData: Orden, folio?: string): void {
+    this.ordenService.corregirOrden(id, ordenData).subscribe({
+      next: (corregida) => {
+        this.success.set(`✓ Orden ${corregida?.folio ?? folio} corregida. Volvió a BORRADOR.`);
         this.loading.set(false);
-        setTimeout(() => {
-          this.loadOrdenes();
-        }, 1000);
+        this.resetFormulario();
+        this.loadOrdenes();
       },
       error: (err) => {
         this.loading.set(false);

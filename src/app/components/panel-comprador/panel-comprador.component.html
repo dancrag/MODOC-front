@@ -60,7 +60,7 @@
     >
       <form [formGroup]="ordenForm" (ngSubmit)="onCreateOrden()" class="form dialog-form">
         <div class="modal-header">
-          <h2 id="orden-dialog-titulo">{{ ordenEnEdicion() ? 'Editar Orden' : 'Nueva Orden' }}</h2>
+          <h2 id="orden-dialog-titulo">{{ enCorreccion() ? 'Corregir Orden' : (ordenEnEdicion() ? 'Editar Orden' : 'Nueva Orden') }}</h2>
           <button
             type="button"
             class="btn-cerrar"
@@ -73,6 +73,12 @@
         </div>
 
         <div class="modal-body">
+          <!-- MOTIVO DEL RECHAZO (solo al corregir una RECHAZADA) -->
+          <div class="motivo-rechazo motivo-rechazo-modal" role="note" *ngIf="enCorreccion() && ordenEnEdicion()?.motivoRechazo">
+            <p class="motivo-label">📋 Motivo del Rechazo:</p>
+            <p class="motivo-texto">{{ ordenEnEdicion()?.motivoRechazo }}</p>
+          </div>
+
           <!-- DATOS BÁSICOS -->
           <div class="form-row">
             <div class="form-group">
@@ -433,7 +439,7 @@
             [disabled]="loading()"
             class="btn btn-primary"
           >
-            ✎ Corregir y Enviar
+            ✎ Corregir
           </button>
         </div>
       </div>

@@ -458,6 +458,77 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
       render();
       return ev;
     };
+
+    describe('Corregir una orden RECHAZADA', () => {
+      const rechazada = (): any => ({
+        ...borrador(), id: 9, folio: 'OC-2025-0009', estatus: 'RECHAZADA', motivoRechazo: 'Precio muy alto'
+      });
+      const motivoEnModal = () => dialog().querySelector('.motivo-rechazo-modal');
+      function corregirPrimera(): void {
+        click(botonPorTexto(el.querySelector('.orden-card')!, '✎ Corregir'));
+      }
+      function guardar(): void {
+        click(dialog().querySelector('button[type="submit"]') as HTMLButtonElement);
+      }
+
+      it('abre el modal precargado con el motivo del rechazo, sin cambiar el estatus', async () => {
+        await setup([rechazada()]);
+        ordenService.corregirOrden.mockReset();
+        render();
+        corregirPrimera();
+        expect(abierto()).toBe(true);
+        expect(titulo()).toBe('Corregir Orden');
+        expect(valorCampo('proveedor')).toBe('ACME');
+        expect(valorCampo('observaciones')).toBe('Urgente');
+        expect(component.partidasMaterial.length).toBe(1);
+        expect(motivoEnModal()?.querySelector('.motivo-label')?.textContent?.trim()).toBe('📋 Motivo del Rechazo:');
+        expect(motivoEnModal()?.querySelector('.motivo-texto')?.textContent?.trim()).toBe('Precio muy alto');
+        expect(ordenService.corregirOrden).not.toHaveBeenCalled();
+        expect(ordenService.actualizarOrden).not.toHaveBeenCalled();
+      });
+
+      it('al guardar envía los datos corregidos a corregirOrden y cierra el modal', async () => {
+        await setup([rechazada()]);
+        ordenService.corregirOrden.mockReset().mockReturnValue(of({ folio: 'OC-2025-0009', estatus: 'BORRADOR' }));
+        render();
+        corregirPrimera();
+        escribirProveedor('ACME Corregido');
+        const llamadasAntes = ordenService.getOrdenesPaginadas.mock.calls.length;
+        guardar();
+        expect(ordenService.corregirOrden).toHaveBeenCalledTimes(1);
+        expect(ordenService.corregirOrden).toHaveBeenCalledWith(9, expect.objectContaining({
+          proveedor: 'ACME Corregido', tipo: 'COMPRA', subtotal: 21, iva: 21 * 0.16, total: 21 + 21 * 0.16,
+          partidasMaterial: [expect.objectContaining({ descripcion: 'Tornillo', cantidad: '2', precioUnitario: '10.5' })]
+        }));
+        expect(ordenService.actualizarOrden).not.toHaveBeenCalled();
+        expect(abierto()).toBe(false);
+        expect(component.ordenEnEdicion()).toBeNull();
+        expect(component.success()).toBe('✓ Orden OC-2025-0009 corregida. Volvió a BORRADOR.');
+        expect(ordenService.getOrdenesPaginadas.mock.calls.length).toBe(llamadasAntes + 1);
+      });
+
+      it('al cancelar no llama al backend y la orden sigue RECHAZADA con su motivo', async () => {
+        await setup([rechazada()]);
+        ordenService.corregirOrden.mockReset();
+        render();
+        corregirPrimera();
+        cancelar();
+        expect(abierto()).toBe(false);
+        expect(ordenService.corregirOrden).not.toHaveBeenCalled();
+        expect(ordenService.actualizarOrden).not.toHaveBeenCalled();
+        const card = el.querySelector('.orden-card')!;
+        expect(card.querySelector('.motivo-texto')?.textContent?.trim()).toBe('Precio muy alto');
+        expect(botonPorTexto(card, '✎ Corregir')).toBeTruthy();
+      });
+
+      it('PRESERVE: editar un BORRADOR sigue titulándose "Editar Orden" sin bloque de motivo', async () => {
+        await setup([borrador()]);
+        render();
+        editarPrimera();
+        expect(titulo()).toBe('Editar Orden');
+        expect(motivoEnModal()).toBeNull();
+      });
+    });
     const backdrop = () => {
       dialog().dispatchEvent(new MouseEvent('click', { bubbles: true }));
       render();
@@ -711,9 +782,9 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
       const [borradorCard, rechazadaCard] = cards;
       expect(boton(borradorCard, '✎ Editar')).toBeTruthy();
       expect(boton(borradorCard, '✈ Enviar a Autorización')).toBeTruthy();
-      expect(boton(borradorCard, '✎ Corregir y Enviar')).toBeUndefined();
+      expect(boton(borradorCard, '✎ Corregir')).toBeUndefined();
       expect(rechazadaCard.querySelector('.motivo-texto')?.textContent?.trim()).toBe('Caro');
-      expect(boton(rechazadaCard, '✎ Corregir y Enviar')).toBeTruthy();
+      expect(boton(rechazadaCard, '✎ Corregir')).toBeTruthy();
       expect(boton(rechazadaCard, '✎ Editar')).toBeUndefined();
     });
 
@@ -844,6 +915,9 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
       await setupToast();
       ordenService.corregirOrden.mockReturnValue(throwError(() => apiError(404, 'Orden no encontrada')));
       component.onCorregir({ ...borrador, estatus: 'RECHAZADA' });
+      component.onGuardarEdicion();
+      expect(component.loading()).toBe(false);
+      expect(component.showForm()).toBe(true); // el modal sigue abierto para reintentar
       expect(unicoToast()).toEqual(expect.objectContaining({
         titulo: 'Error al corregir la orden', mensaje: 'Orden no encontrada'
       }));
