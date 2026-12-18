@@ -465,7 +465,7 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
       });
       const motivoEnModal = () => dialog().querySelector('.motivo-rechazo-modal');
       function corregirPrimera(): void {
-        click(botonPorTexto(el.querySelector('.orden-card')!, '✎ Corregir y Enviar'));
+        click(botonPorTexto(el.querySelector('.orden-card')!, '✎ Corregir'));
       }
       function guardar(): void {
         click(dialog().querySelector('button[type="submit"]') as HTMLButtonElement);
@@ -518,7 +518,7 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
         expect(ordenService.actualizarOrden).not.toHaveBeenCalled();
         const card = el.querySelector('.orden-card')!;
         expect(card.querySelector('.motivo-texto')?.textContent?.trim()).toBe('Precio muy alto');
-        expect(botonPorTexto(card, '✎ Corregir y Enviar')).toBeTruthy();
+        expect(botonPorTexto(card, '✎ Corregir')).toBeTruthy();
       });
 
       it('PRESERVE: editar un BORRADOR sigue titulándose "Editar Orden" sin bloque de motivo', async () => {
@@ -782,9 +782,9 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
       const [borradorCard, rechazadaCard] = cards;
       expect(boton(borradorCard, '✎ Editar')).toBeTruthy();
       expect(boton(borradorCard, '✈ Enviar a Autorización')).toBeTruthy();
-      expect(boton(borradorCard, '✎ Corregir y Enviar')).toBeUndefined();
+      expect(boton(borradorCard, '✎ Corregir')).toBeUndefined();
       expect(rechazadaCard.querySelector('.motivo-texto')?.textContent?.trim()).toBe('Caro');
-      expect(boton(rechazadaCard, '✎ Corregir y Enviar')).toBeTruthy();
+      expect(boton(rechazadaCard, '✎ Corregir')).toBeTruthy();
       expect(boton(rechazadaCard, '✎ Editar')).toBeUndefined();
     });
 
