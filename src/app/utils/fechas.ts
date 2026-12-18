@@ -10,3 +10,14 @@ export function fechaLocalISO(fecha: Date = new Date()): string {
   const dia = String(fecha.getDate()).padStart(2, '0');
   return `${anio}-${mes}-${dia}`;
 }
+
+/**
+ * Valor para un `<input type="date">` a partir de una fecha del backend.
+ * Las fechas en string ya vienen como YYYY-MM-DD: se usan sin conversión de zona.
+ * Un `Date` usa el día local y una fecha ausente, hoy en zona local.
+ */
+export function toDateInput(fecha: Date | string | undefined | null): string {
+  if (!fecha) return fechaLocalISO();
+  if (typeof fecha === 'string') return fecha.split('T')[0];
+  return fechaLocalISO(fecha);
+}

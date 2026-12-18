@@ -1,8 +1,10 @@
 import { signal } from '@angular/core';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { By } from '@angular/platform-browser';
 import { of, throwError } from 'rxjs';
 import { PanelCompradorComponent } from './panel-comprador.component';
+import { OrdenFormDialogComponent } from '../orden-form-dialog/orden-form-dialog.component';
 import { AuthService } from '../../services/auth.service';
 import { OrdenService } from '../../services/orden.service';
 import { NotificationService } from '../../services/notification.service';
@@ -38,6 +40,8 @@ const pagina = (content: any[], page = 0, size = 10, totalElements = content.len
 describe('PanelCompradorComponent — importes y subtotal', () => {
   let fixture: ComponentFixture<PanelCompradorComponent>;
   let component: PanelCompradorComponent;
+  /** Modal del formulario (componente hijo app-orden-form-dialog). */
+  let dlg: OrdenFormDialogComponent;
   let el: HTMLElement;
 
   const authService = {
@@ -69,6 +73,7 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
     component = fixture.componentInstance;
     el = fixture.nativeElement as HTMLElement;
     fixture.detectChanges();
+    dlg = fixture.debugElement.query(By.directive(OrdenFormDialogComponent)).componentInstance;
   }
 
   // Zoneless: los cambios programáticos no marcan la vista; se marca antes de renderizar.
@@ -78,20 +83,20 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
   }
 
   function openForm(): void {
-    component.showForm.set(true);
+    dlg.abierto.set(true);
     render();
   }
 
   function addMaterial(cantidad: string, precioUnitario: string): void {
-    component.addPartidaMaterial();
-    component.partidasMaterial.at(component.partidasMaterial.length - 1).patchValue({
+    dlg.addPartidaMaterial();
+    dlg.partidasMaterial.at(dlg.partidasMaterial.length - 1).patchValue({
       descripcion: 'Tornillo', cantidad, unidad: 'PZA', precioUnitario
     });
   }
 
   function addHoras(horas: string, tarifaHora: string): void {
-    component.addPartidaHoras();
-    component.partidasHoras.at(component.partidasHoras.length - 1).patchValue({
+    dlg.addPartidaHoras();
+    dlg.partidasHoras.at(dlg.partidasHoras.length - 1).patchValue({
       actividad: 'Instalación', persona: 'Juan', horas, tarifaHora
     });
   }
@@ -126,7 +131,7 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
   it('S10: valores vacíos o inválidos muestran $0.00', async () => {
     await setup();
     openForm();
-    component.addPartidaMaterial();
+    dlg.addPartidaMaterial();
     addHoras('abc', '100');
     render();
     expect(importes()).toEqual(['Importe: $0.00', 'Importe: $0.00']);
@@ -149,12 +154,12 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
     addHoras('3', '100');
     render();
 
-    component.partidasMaterial.at(0).patchValue({ cantidad: '4' });
+    dlg.partidasMaterial.at(0).patchValue({ cantidad: '4' });
     render();
     expect(importes()).toEqual(['Importe: $42.00', 'Importe: $300.00']);
     expect(totales()).toEqual({ subtotal: '$342.00', iva: '$54.72', total: '$396.72' });
 
-    component.removePartidaHoras(0);
+    dlg.removePartidaHoras(0);
     render();
     expect(importes()).toEqual(['Importe: $42.00']);
     expect(totales()).toEqual({ subtotal: '$42.00', iva: '$6.72', total: '$48.72' });
@@ -163,10 +168,10 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
   it('PRESERVE: createOrden sigue enviando el mismo subtotal/iva/total', async () => {
     await setup();
     ordenService.createOrden.mockReturnValue(of({ folio: 'OC-2025-0001', tipo: 'MIXTA' }));
-    component.ordenForm.patchValue({ proveedor: 'ACME' });
+    dlg.ordenForm.patchValue({ proveedor: 'ACME' });
     addMaterial('2', '10.50');
     addHoras('3', '100');
-    component.onCreateOrden();
+    dlg.onGuardar();
     const subtotal = 10.5 * 2 + 100 * 3;
     expect(ordenService.createOrden).toHaveBeenCalledTimes(1);
     expect(ordenService.createOrden).toHaveBeenCalledWith(expect.objectContaining({
@@ -188,7 +193,7 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
       partidasMaterial: [{ descripcion: 'Tornillo', cantidad: 2, unidad: 'PZA', precioUnitario: 10.5 }],
       partidasHoras: []
     } as any);
-    component.onGuardarEdicion();
+    dlg.onGuardar();
     expect(ordenService.actualizarOrden).toHaveBeenCalledWith(7, expect.objectContaining({
       subtotal: 21, iva: 21 * 0.16, total: 21 + 21 * 0.16
     }));
@@ -214,17 +219,17 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
     it('la nueva orden muestra la fecha local en solicitud y requerida', async () => {
       await setup();
       openForm();
-      expect(component.ordenForm.value.fechaSolicitud).toBe(HOY);
-      expect(component.ordenForm.value.fechaRequerida).toBe(HOY);
+      expect(dlg.ordenForm.value.fechaSolicitud).toBe(HOY);
+      expect(dlg.ordenForm.value.fechaRequerida).toBe(HOY);
       expect(fechasEnVista()).toEqual([HOY, HOY]);
     });
 
     it('tras crear una orden el formulario se reinicia con la fecha local', async () => {
       await setup();
       ordenService.createOrden.mockReturnValue(of({ folio: 'OC-2026-0001', tipo: 'COMPRA' }));
-      component.ordenForm.patchValue({ proveedor: 'ACME', fechaSolicitud: '2026-01-01', fechaRequerida: '2026-01-02' });
+      dlg.ordenForm.patchValue({ proveedor: 'ACME', fechaSolicitud: '2026-01-01', fechaRequerida: '2026-01-02' });
       addMaterial('2', '10.50');
-      component.onCreateOrden();
+      dlg.onGuardar();
       expect(ordenService.createOrden).toHaveBeenCalledTimes(1);
       openForm();
       expect(fechasEnVista()).toEqual([HOY, HOY]);
@@ -237,8 +242,8 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
         fechaSolicitud: '2026-01-15', fechaRequerida: '2026-01-20',
         partidasMaterial: [], partidasHoras: []
       } as any);
-      expect(component.ordenForm.value.fechaSolicitud).toBe('2026-01-15'); // string del backend intacto
-      component.onCancelarEdicion();
+      expect(dlg.ordenForm.value.fechaSolicitud).toBe('2026-01-15'); // string del backend intacto
+      dlg.descartarCambios();
       openForm();
       expect(fechasEnVista()).toEqual([HOY, HOY]);
     });
@@ -250,8 +255,8 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
         fechaSolicitud: new Date(2026, 11, 16, 23, 59), fechaRequerida: undefined,
         partidasMaterial: [], partidasHoras: []
       } as any);
-      expect(component.ordenForm.value.fechaSolicitud).toBe(HOY);
-      expect(component.ordenForm.value.fechaRequerida).toBe(HOY);
+      expect(dlg.ordenForm.value.fechaSolicitud).toBe(HOY);
+      expect(dlg.ordenForm.value.fechaRequerida).toBe(HOY);
     });
   });
 
@@ -271,8 +276,8 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
     it('los 4 campos numéricos son type="text" con inputmode="decimal"', async () => {
       await setup();
       openForm();
-      component.addPartidaMaterial();
-      component.addPartidaHoras();
+      dlg.addPartidaMaterial();
+      dlg.addPartidaHoras();
       render();
       for (const n of NUMERICOS) {
         expect(campo(n).getAttribute('type')).toBe('text');
@@ -283,14 +288,14 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
     it('material: cantidad "2x" + precio "10.5" → control saneado e Importe: $21.00', async () => {
       await setup();
       openForm();
-      component.addPartidaMaterial();
+      dlg.addPartidaMaterial();
       render();
       escribir('cantidad', '2x');
       escribir('precioUnitario', '1a0.5', 'insertFromPaste');
       render();
       expect(campo('cantidad').value).toBe('2');
       expect(campo('precioUnitario').value).toBe('10.5');
-      expect(component.partidasMaterial.at(0).value).toEqual(expect.objectContaining({ cantidad: '2', precioUnitario: '10.5' }));
+      expect(dlg.partidasMaterial.at(0).value).toEqual(expect.objectContaining({ cantidad: '2', precioUnitario: '10.5' }));
       expect(importes()).toEqual(['Importe: $21.00']);
       expect(totales()).toEqual({ subtotal: '$21.00', iva: '$3.36', total: '$24.36' });
     });
@@ -298,26 +303,26 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
     it('horas: "3h" + tarifa "1.0.0" → "3" y "1.00"; Importe: $3.00', async () => {
       await setup();
       openForm();
-      component.addPartidaHoras();
+      dlg.addPartidaHoras();
       render();
       escribir('horas', '3h');
       escribir('tarifaHora', '1.0.0');
       render();
       expect(campo('horas').value).toBe('3');
       expect(campo('tarifaHora').value).toBe('1.00');
-      expect(component.partidasHoras.at(0).value).toEqual(expect.objectContaining({ horas: '3', tarifaHora: '1.00' }));
+      expect(dlg.partidasHoras.at(0).value).toEqual(expect.objectContaining({ horas: '3', tarifaHora: '1.00' }));
       expect(importes()).toEqual(['Importe: $3.00']);
     });
 
     it('PRESERVE: los campos de texto (proveedor, descripción) siguen aceptando letras', async () => {
       await setup();
       openForm();
-      component.addPartidaMaterial();
+      dlg.addPartidaMaterial();
       render();
       escribir('proveedor', 'ACME 2');
       escribir('descripcion', 'Tornillo 3x');
-      expect(component.ordenForm.value.proveedor).toBe('ACME 2');
-      expect(component.partidasMaterial.at(0).value.descripcion).toBe('Tornillo 3x');
+      expect(dlg.ordenForm.value.proveedor).toBe('ACME 2');
+      expect(dlg.partidasMaterial.at(0).value.descripcion).toBe('Tornillo 3x');
     });
   });
 
@@ -405,23 +410,23 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
     expect(component.currentUser()?.nombre).toBe('Comprador');
     expect(component.ordenes().map(o => o.folio)).toEqual(['OC-2025-0001', 'OC-2025-0002']);
 
-    expect(component.tipoOrdenCalculado()).toBeNull();
+    expect(dlg.tipoOrdenCalculado()).toBeNull();
     addMaterial('2', '10.50');
-    expect(component.tipoOrdenCalculado()).toBe('COMPRA');
+    expect(dlg.tipoOrdenCalculado()).toBe('COMPRA');
     addHoras('3', '100');
-    expect(component.tipoOrdenCalculado()).toBe('MIXTA');
-    expect(component.importesMaterial()).toEqual([21]);
-    expect(component.importesHoras()).toEqual([300]);
-    const t = component.totales();
+    expect(dlg.tipoOrdenCalculado()).toBe('MIXTA');
+    expect(dlg.importesMaterial()).toEqual([21]);
+    expect(dlg.importesHoras()).toEqual([300]);
+    const t = dlg.totales();
     expect(t.subtotal).toBeCloseTo(321, 2);
     expect(t.iva).toBeCloseTo(51.36, 2);
     expect(t.total).toBeCloseTo(372.36, 2);
 
-    component.removePartidaMaterial(0);
-    expect(component.tipoOrdenCalculado()).toBe('SERVICIO');
-    expect(component.totales().subtotal).toBeCloseTo(300, 2);
+    dlg.removePartidaMaterial(0);
+    expect(dlg.tipoOrdenCalculado()).toBe('SERVICIO');
+    expect(dlg.totales().subtotal).toBeCloseTo(300, 2);
 
-    component.showForm.set(true);
+    dlg.abierto.set(true);
     fixture.detectChanges(); // sin markForCheck
     expect(el.querySelector('dialog.orden-dialog')?.hasAttribute('open')).toBe(true);
     expect(importes()).toEqual(['Importe: $300.00']);
@@ -489,7 +494,7 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
         expect(titulo()).toBe('Corregir Orden');
         expect(valorCampo('proveedor')).toBe('ACME');
         expect(valorCampo('observaciones')).toBe('Urgente');
-        expect(component.partidasMaterial.length).toBe(1);
+        expect(dlg.partidasMaterial.length).toBe(1);
         expect(motivoEnModal()?.querySelector('.motivo-label')?.textContent?.trim()).toBe('📋 Motivo del Rechazo:');
         expect(motivoEnModal()?.querySelector('.motivo-texto')?.textContent?.trim()).toBe('Precio muy alto');
         expect(ordenService.corregirOrden).not.toHaveBeenCalled();
@@ -511,7 +516,7 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
         }));
         expect(ordenService.actualizarOrden).not.toHaveBeenCalled();
         expect(abierto()).toBe(false);
-        expect(component.ordenEnEdicion()).toBeNull();
+        expect(dlg.ordenEnEdicion()).toBeNull();
         expect(component.success()).toBe('✓ Orden OC-2025-0009 corregida. Volvió a BORRADOR.');
         expect(ordenService.getOrdenesPaginadas.mock.calls.length).toBe(llamadasAntes + 1);
       });
@@ -575,7 +580,7 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
       abrirNueva();
       expect(titulo()).toBe('Nueva Orden');
       expect(valorCampo('proveedor')).toBe('');
-      expect(component.ordenEnEdicion()).toBeNull();
+      expect(dlg.ordenEnEdicion()).toBeNull();
     });
 
     it('"Editar" abre el dialog con los datos y título "Editar Orden"', async () => {
@@ -597,7 +602,7 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
         abrirNueva();
         cerrar();
         expect(abierto()).toBe(false);
-        expect(component.showForm()).toBe(false);
+        expect(dlg.abierto()).toBe(false);
         expect(confirmacion()).toBeNull();
       });
 
@@ -623,9 +628,9 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
         cerrar();
         click(botonPorTexto(confirmacion()!, 'Descartar cambios'));
         expect(abierto()).toBe(false);
-        expect(component.showForm()).toBe(false);
-        expect(component.ordenForm.value.proveedor).toBe('');
-        expect(component.ordenForm.dirty).toBe(false);
+        expect(dlg.abierto()).toBe(false);
+        expect(dlg.ordenForm.value.proveedor).toBe('');
+        expect(dlg.ordenForm.dirty).toBe(false);
         abrirNueva();
         expect(confirmacion()).toBeNull();
         expect(valorCampo('proveedor')).toBe('');
@@ -672,11 +677,11 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
       await setup([borrador()]);
       render();
       editarPrimera();
-      expect(component.ordenForm.dirty).toBe(false);
+      expect(dlg.ordenForm.dirty).toBe(false);
       cerrarX();
       expect(abierto()).toBe(false);
       expect(confirmacion()).toBeNull();
-      expect(component.ordenEnEdicion()).toBeNull();
+      expect(dlg.ordenEnEdicion()).toBeNull();
     });
 
     it('crear con éxito cierra el modal, resetea y muestra la alerta de éxito', async () => {
@@ -690,8 +695,8 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
       click(botonPorTexto(dialog(), '✓ Crear Orden'));
       expect(ordenService.createOrden).toHaveBeenCalledTimes(1);
       expect(abierto()).toBe(false);
-      expect(component.ordenForm.value.proveedor).toBe('');
-      expect(component.partidasMaterial.length).toBe(0);
+      expect(dlg.ordenForm.value.proveedor).toBe('');
+      expect(dlg.partidasMaterial.length).toBe(0);
       expect(el.querySelector('.alert-success')?.textContent).toContain('Orden creada exitosamente. Folio: OC-2025-0001');
     });
 
@@ -703,7 +708,7 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
       click(botonPorTexto(dialog(), '✓ Guardar Cambios'));
       expect(ordenService.actualizarOrden).toHaveBeenCalledTimes(1);
       expect(abierto()).toBe(false);
-      expect(component.ordenEnEdicion()).toBeNull();
+      expect(dlg.ordenEnEdicion()).toBeNull();
       expect(el.querySelector('.alert-success')?.textContent).toContain('Orden OC-2025-0007 actualizada exitosamente.');
     });
 
@@ -721,7 +726,7 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
       click(botonPorTexto(dialog(), '✓ Crear Orden'));
       expect(abierto()).toBe(true);
       expect(valorCampo('proveedor')).toBe('ACME');
-      expect(component.partidasMaterial.length).toBe(1);
+      expect(dlg.partidasMaterial.length).toBe(1);
       expect(notifications.notificaciones()[0]).toEqual(expect.objectContaining({
         tipo: 'error', titulo: 'Error al crear la orden', mensaje: 'Error interno del servidor'
       }));
@@ -811,9 +816,9 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
       component.onPaginaChange(1);
       ordenService.getOrdenesPaginadas.mockClear();
       ordenService.createOrden.mockReturnValue(of({ folio: 'OC-2025-0009', tipo: 'COMPRA' }));
-      component.ordenForm.patchValue({ proveedor: 'ACME' });
+      dlg.ordenForm.patchValue({ proveedor: 'ACME' });
       addMaterial('2', '10.50');
-      component.onCreateOrden();
+      dlg.onGuardar();
       expect(ordenService.getOrdenesPaginadas).toHaveBeenCalledTimes(1);
       expect(ordenService.getOrdenesPaginadas).toHaveBeenCalledWith({ proveedor: 'acme' }, 1, 10);
     });
@@ -871,21 +876,21 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
     it('crear: error HTTP → toast con título de la acción, message y details; sin alerta en página', async () => {
       await setupToast();
       ordenService.createOrden.mockReturnValue(throwError(() => apiError(400, 'Datos inválidos', ['proveedor: es obligatorio'])));
-      component.ordenForm.patchValue({ proveedor: 'ACME' });
+      dlg.ordenForm.patchValue({ proveedor: 'ACME' });
       addMaterial('2', '10.50');
-      component.onCreateOrden();
+      dlg.onGuardar();
       render();
       expect(unicoToast()).toEqual(expect.objectContaining({
         tipo: 'error', titulo: 'Error al crear la orden', mensaje: 'Datos inválidos', detalles: ['proveedor: es obligatorio']
       }));
-      expect(component.loading()).toBe(false);
+      expect(dlg.loading()).toBe(false);
       expect(el.querySelector('.alert-error')).toBeNull();
     });
 
     it('crear sin partidas → toast "Debe agregar al menos una partida (material u horas)"', async () => {
       await setupToast();
-      component.ordenForm.patchValue({ proveedor: 'ACME' });
-      component.onCreateOrden();
+      dlg.ordenForm.patchValue({ proveedor: 'ACME' });
+      dlg.onGuardar();
       expect(unicoToast()).toEqual(expect.objectContaining({
         tipo: 'error', titulo: 'Debe agregar al menos una partida (material u horas)', detalles: []
       }));
@@ -895,7 +900,7 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
     it('crear con formulario inválido → toast "Por favor completa todos los campos requeridos"', async () => {
       await setupToast();
       addMaterial('2', '10.50');
-      component.onCreateOrden(); // proveedor vacío
+      dlg.onGuardar(); // proveedor vacío
       expect(unicoToast().titulo).toBe('Por favor completa todos los campos requeridos');
       expect(ordenService.createOrden).not.toHaveBeenCalled();
     });
@@ -904,7 +909,7 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
       await setupToast();
       ordenService.actualizarOrden.mockReturnValue(throwError(() => apiError(409, 'Solo se editan órdenes en BORRADOR')));
       component.onEditar(borrador);
-      component.onGuardarEdicion();
+      dlg.onGuardar();
       expect(unicoToast()).toEqual(expect.objectContaining({
         titulo: 'Error al actualizar la orden', mensaje: 'Solo se editan órdenes en BORRADOR'
       }));
@@ -924,9 +929,9 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
       await setupToast();
       ordenService.corregirOrden.mockReturnValue(throwError(() => apiError(404, 'Orden no encontrada')));
       component.onCorregir({ ...borrador, estatus: 'RECHAZADA' });
-      component.onGuardarEdicion();
-      expect(component.loading()).toBe(false);
-      expect(component.showForm()).toBe(true); // el modal sigue abierto para reintentar
+      dlg.onGuardar();
+      expect(dlg.loading()).toBe(false);
+      expect(dlg.abierto()).toBe(true); // el modal sigue abierto para reintentar
       expect(unicoToast()).toEqual(expect.objectContaining({
         titulo: 'Error al corregir la orden', mensaje: 'Orden no encontrada'
       }));
