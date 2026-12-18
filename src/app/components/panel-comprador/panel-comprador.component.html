@@ -358,7 +358,7 @@
           <p class="motivo-texto">{{ orden.motivoRechazo }}</p>
         </div>
 
-        <!-- EDITAR / ENVIAR (solo BORRADOR) -->
+        <!-- EDITAR / ENVIAR / ELIMINAR (solo BORRADOR) -->
         <div class="orden-actions" *ngIf="orden.estatus === 'BORRADOR'">
           <button
             (click)="onEditar(orden)"
@@ -373,6 +373,13 @@
             class="btn btn-primary"
           >
             ✈ Enviar a Autorización
+          </button>
+          <button
+            (click)="onEliminar(orden)"
+            [disabled]="loading()"
+            class="btn btn-danger"
+          >
+            🗑 Eliminar
           </button>
         </div>
 

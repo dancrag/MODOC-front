@@ -468,6 +468,31 @@ export class PanelCompradorComponent implements OnInit {
   }
 
   /**
+   * Elimina una orden en estado BORRADOR (con confirmación)
+   */
+  onEliminar(orden: Orden): void {
+    if (!orden.id) return;
+
+    const confirmado = confirm(`¿Eliminar la orden ${orden.folio}? Esta acción no se puede deshacer.`);
+    if (!confirmado) return;
+
+    this.loading.set(true);
+    this.success.set('');
+
+    this.ordenService.deleteOrden(orden.id).subscribe({
+      next: () => {
+        this.success.set(`✓ Orden ${orden.folio} eliminada.`);
+        this.loading.set(false);
+        this.loadOrdenes();
+      },
+      error: (err) => {
+        this.loading.set(false);
+        this.notifications.errorHttp('Error al eliminar la orden', err);
+      }
+    });
+  }
+
+  /**
    * Corrige una orden rechazada: RECHAZADA → BORRADOR
    */
   onCorregir(orden: Orden): void {
