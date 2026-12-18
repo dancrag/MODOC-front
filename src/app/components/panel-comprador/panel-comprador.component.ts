@@ -52,6 +52,9 @@ export class PanelCompradorComponent implements OnInit {
   /** Barra de confirmación "Hay cambios sin guardar" dentro del modal. */
   readonly confirmarDescarte = signal(false);
 
+  // Sidebar
+  readonly sidebarOpen = signal(false);
+
   // Avatar selector
   readonly showAvatarSelector = signal(false);
   readonly savingAvatar = signal(false);
@@ -560,6 +563,11 @@ export class PanelCompradorComponent implements OnInit {
   onLogout(): void {
     this.authService.logout();
     this.router.navigate(['/login']);
+  }
+
+  // Sidebar
+  toggleSidebar(): void {
+    this.sidebarOpen.update(v => !v);
   }
 
   // Avatar methods

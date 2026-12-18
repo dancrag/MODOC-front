@@ -1,18 +1,42 @@
-<div class="panel">
-  <div class="header">
-    <div class="title-section">
-      <h1>Panel del Comprador</h1>
-      <p class="subtitle">Gestión de Órdenes de Compra</p>
+<div class="panel-layout">
+  <!-- SIDEBAR -->
+  <aside class="sidebar" [class.open]="sidebarOpen()">
+    <div class="sidebar-content">
+      <div class="sidebar-header">
+        <button class="avatar-btn-large" (click)="openAvatarSelector()" title="Cambiar avatar">
+          <img *ngIf="currentUser()?.avatar" [src]="getAvatarImage(currentUser()!.avatar!)" class="avatar-img-large" alt="Avatar">
+          <span *ngIf="!currentUser()?.avatar" class="avatar-placeholder-large">👤</span>
+        </button>
+        <h3 class="sidebar-username">{{ currentUser()?.nombre }}</h3>
+        <div class="sidebar-userinfo">
+          <p>{{ currentUser()?.email }}</p>
+          <p class="sidebar-role">{{ currentUser()?.roles?.[0] }}</p>
+        </div>
+      </div>
+      <div class="sidebar-footer">
+        <button (click)="onLogout()" class="btn-logout-sidebar">
+          🚪 Cerrar Sesión
+        </button>
+      </div>
     </div>
-    <div class="user-section">
-      <button class="avatar-btn" (click)="openAvatarSelector()" title="Cambiar avatar">
-        <img *ngIf="currentUser()?.avatar" [src]="getAvatarImage(currentUser()!.avatar!)" class="avatar-img" alt="Avatar">
-        <span *ngIf="!currentUser()?.avatar" class="avatar-placeholder">👤</span>
-      </button>
-      <span class="user-info">{{ currentUser()?.nombre }}</span>
-      <button (click)="onLogout()" class="btn btn-logout">Cerrar Sesión</button>
+  </aside>
+
+  <!-- OVERLAY para cerrar sidebar en móvil -->
+  <div class="sidebar-overlay" *ngIf="sidebarOpen()" (click)="toggleSidebar()"></div>
+
+  <!-- MAIN CONTENT -->
+  <div class="main-content">
+    <div class="header">
+      <div class="header-left">
+        <button class="menu-btn" (click)="toggleSidebar()">
+          <span class="menu-icon">☰</span>
+        </button>
+        <div class="title-section">
+          <h1>Panel del Comprador</h1>
+          <p class="subtitle">Gestión de Órdenes de Compra</p>
+        </div>
+      </div>
     </div>
-  </div>
 
   <div class="container">
     <!-- ALERTS -->
@@ -447,4 +471,5 @@
       <p *ngIf="savingAvatar()" class="saving-text">Guardando...</p>
     </div>
   </div>
-</div>
+  </div><!-- /main-content -->
+</div><!-- /panel-layout -->

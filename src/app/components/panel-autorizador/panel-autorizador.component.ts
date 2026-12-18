@@ -57,6 +57,9 @@ export class PanelAutorizadorComponent implements OnInit {
   readonly showRejectForm = signal(false);
   readonly selectedOrdenId = signal<number | null>(null);
 
+  // Sidebar
+  readonly sidebarOpen = signal(false);
+
   // Avatar selector
   readonly showAvatarSelector = signal(false);
   readonly savingAvatar = signal(false);
@@ -293,6 +296,11 @@ export class PanelAutorizadorComponent implements OnInit {
   onLogout(): void {
     this.authService.logout();
     this.router.navigate(['/login']);
+  }
+
+  // Sidebar
+  toggleSidebar(): void {
+    this.sidebarOpen.update(v => !v);
   }
 
   // Avatar methods

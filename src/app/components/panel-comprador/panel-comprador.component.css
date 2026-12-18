@@ -1,3 +1,160 @@
+/* Layout con sidebar */
+.panel-layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+.sidebar {
+  width: 280px;
+  background: linear-gradient(180deg, #1a1a2e 0%, #16213e 100%);
+  color: white;
+  position: fixed;
+  left: -280px;
+  top: 0;
+  height: 100vh;
+  transition: left 0.3s ease;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+}
+
+.sidebar.open {
+  left: 0;
+}
+
+.sidebar-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 30px 20px;
+}
+
+.sidebar-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  flex: 1;
+}
+
+.avatar-btn-large {
+  background: none;
+  border: 4px solid rgba(255,255,255,0.3);
+  border-radius: 50%;
+  padding: 0;
+  cursor: pointer;
+  width: 120px;
+  height: 120px;
+  overflow: hidden;
+  transition: all 0.3s;
+  margin-bottom: 20px;
+}
+
+.avatar-btn-large:hover {
+  border-color: #667eea;
+  transform: scale(1.05);
+}
+
+.avatar-img-large {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.avatar-placeholder-large {
+  font-size: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.sidebar-username {
+  font-size: 1.3rem;
+  font-weight: 600;
+  margin: 0 0 10px 0;
+}
+
+.sidebar-userinfo {
+  color: rgba(255,255,255,0.6);
+  font-size: 0.9rem;
+}
+
+.sidebar-userinfo p {
+  margin: 5px 0;
+}
+
+.sidebar-role {
+  background: rgba(102, 126, 234, 0.3);
+  padding: 4px 12px;
+  border-radius: 12px;
+  font-size: 0.8rem;
+  display: inline-block;
+  margin-top: 5px;
+}
+
+.sidebar-footer {
+  padding-top: 20px;
+  border-top: 1px solid rgba(255,255,255,0.1);
+}
+
+.btn-logout-sidebar {
+  width: 100%;
+  padding: 12px;
+  background: rgba(255,255,255,0.1);
+  border: none;
+  border-radius: 8px;
+  color: white;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.btn-logout-sidebar:hover {
+  background: rgba(255,77,77,0.3);
+}
+
+.sidebar-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0,0,0,0.5);
+  z-index: 999;
+}
+
+.main-content {
+  flex: 1;
+  min-height: 100vh;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.menu-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 8px;
+  border-radius: 8px;
+  transition: background 0.2s;
+}
+
+.menu-btn:hover {
+  background: rgba(0,0,0,0.1);
+}
+
+.menu-icon {
+  font-size: 24px;
+  color: #333;
+}
+
 .panel {
   min-height: 100vh;
   background: #f5f7fa;
