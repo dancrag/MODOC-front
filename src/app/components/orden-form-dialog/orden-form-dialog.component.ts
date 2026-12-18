@@ -9,6 +9,7 @@ import { EstadusOrden, Orden, TipoOrden } from '../../models';
 import { calcularImporte, calcularTotales, extraerPartidas, tipoOrdenDesdePartidas } from '../../utils/importes';
 import { fechaLocalISO, toDateInput } from '../../utils/fechas';
 import { SoloDecimalDirective } from '../../directives/solo-decimal.directive';
+import { MotivoRechazoComponent } from '../motivo-rechazo/motivo-rechazo.component';
 
 /**
  * Modal (<dialog> nativo) para crear una orden, editar un BORRADOR o corregir una RECHAZADA.
@@ -17,7 +18,7 @@ import { SoloDecimalDirective } from '../../directives/solo-decimal.directive';
 @Component({
   selector: 'app-orden-form-dialog',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, SoloDecimalDirective],
+  imports: [CommonModule, ReactiveFormsModule, SoloDecimalDirective, MotivoRechazoComponent],
   templateUrl: './orden-form-dialog.component.html',
   styleUrls: ['./orden-form-dialog.component.css']
 })

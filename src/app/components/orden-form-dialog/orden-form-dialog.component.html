@@ -23,10 +23,12 @@
 
     <div class="modal-body">
       <!-- MOTIVO DEL RECHAZO (solo al corregir una RECHAZADA) -->
-      <div class="motivo-rechazo motivo-rechazo-modal" role="note" *ngIf="enCorreccion() && ordenEnEdicion()?.motivoRechazo">
-        <p class="motivo-label">📋 Motivo del Rechazo:</p>
-        <p class="motivo-texto">{{ ordenEnEdicion()?.motivoRechazo }}</p>
-      </div>
+      <app-motivo-rechazo
+        class="motivo-rechazo-modal"
+        role="note"
+        *ngIf="enCorreccion() && ordenEnEdicion()?.motivoRechazo"
+        [motivo]="ordenEnEdicion()!.motivoRechazo!"
+      ></app-motivo-rechazo>
 
       <!-- DATOS BÁSICOS -->
       <div class="form-row">

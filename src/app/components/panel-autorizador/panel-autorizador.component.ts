@@ -1,22 +1,23 @@
-import { Component, Injector, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, inject, signal, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { OrdenService } from '../../services/orden.service';
 import { NotificationService } from '../../services/notification.service';
-import { BitacoraService } from '../../services/bitacora.service';
-import { Bitacora, EstadusOrden, FiltrosBitacora, FiltrosOrden, Orden } from '../../models';
+import { EstadusOrden, FiltrosOrden, Orden } from '../../models';
 import { crearListadoPaginado } from '../../utils/listado-paginado';
+import { crearAccion } from '../../utils/accion';
 import { OrdenCardComponent } from '../orden-card/orden-card.component';
 import { FiltrosOrdenesComponent } from '../filtros-ordenes/filtros-ordenes.component';
 import { PaginadorComponent } from '../paginador/paginador.component';
 import { PanelLayoutComponent } from '../panel-layout/panel-layout.component';
+import { BitacoraComponent } from '../bitacora/bitacora.component';
 
 @Component({
   selector: 'app-panel-autorizador',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, OrdenCardComponent, FiltrosOrdenesComponent, PaginadorComponent, PanelLayoutComponent],
+  imports: [CommonModule, ReactiveFormsModule, OrdenCardComponent, FiltrosOrdenesComponent, PaginadorComponent, PanelLayoutComponent, BitacoraComponent],
   templateUrl: './panel-autorizador.component.html',
   styleUrls: ['./panel-autorizador.component.css']
 })
@@ -26,29 +27,11 @@ export class PanelAutorizadorComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly fb = inject(FormBuilder);
   private readonly notifications = inject(NotificationService);
-  private readonly injector = inject(Injector);
 
   /** S6: tab activo del panel. */
   readonly tabActivo = signal<'ordenes' | 'bitacora'>('ordenes');
-
-  /** S9: estado del listado paginado de la bitácora. */
-  /** Sin retroceso de página vacía (comportamiento previo de la bitácora). */
-  private readonly listadoBitacora = crearListadoPaginado<Bitacora, FiltrosBitacora>(
-    // Se resuelve bajo demanda: el servicio solo se necesita al abrir el tab Bitácora.
-    (filtros, page, size) => this.injector.get(BitacoraService).getBitacoraPaginada(filtros, page, size),
-    {
-      filtros: {},
-      retrocederSiVacia: false,
-      onError: (err) => this.notifications.errorHttp('Error al cargar la bitácora', err)
-    }
-  );
-  readonly filtrosBitacora = this.listadoBitacora.filtros;
-  readonly pageBitacora = this.listadoBitacora.page;
-  readonly sizeBitacora = this.listadoBitacora.size;
-  readonly paginaBitacora = this.listadoBitacora.pagina;
-  readonly cargandoBitacora = this.listadoBitacora.cargando;
-  readonly registrosBitacora = this.listadoBitacora.items;
-  private bitacoraCargada = false;
+  /** S9: bitácora (estado propio; carga diferida al abrir su tab). */
+  private readonly bitacora = viewChild.required(BitacoraComponent);
 
   readonly currentUser = this.authService.currentUser;
   /** Estado del listado paginado; el filtro de estado inicia en ENVIADA pero es libre. */
@@ -70,7 +53,8 @@ export class PanelAutorizadorComponent implements OnInit {
   readonly success = signal('');
   readonly showRejectForm = signal(false);
   readonly selectedOrdenId = signal<number | null>(null);
-
+  /** S6: acciones sobre una orden (loading, alerta de éxito, toast de error y recarga diferida). */
+  private readonly accion = crearAccion({ loading: this.loading, success: this.success, recargar: () => this.loadOrdenes() });
 
   readonly rejectForm: FormGroup = this.fb.group({
     motivo: ['', [Validators.required, Validators.maxLength(500)]]
@@ -107,49 +91,9 @@ export class PanelAutorizadorComponent implements OnInit {
   /** S6: cambia de tab; la bitácora se carga la primera vez que se abre. */
   seleccionarTab(tab: 'ordenes' | 'bitacora'): void {
     this.tabActivo.set(tab);
-    if (tab === 'bitacora' && !this.bitacoraCargada) {
-      this.loadBitacora();
+    if (tab === 'bitacora') {
+      this.bitacora().abrir();
     }
-  }
-
-  /** S9: carga (o recarga) la página actual de la bitácora con los filtros vigentes. */
-  loadBitacora(): void {
-    this.bitacoraCargada = true;
-    this.listadoBitacora.cargar();
-  }
-
-  /** S9: cambiar un filtro de la bitácora vuelve a la primera página. */
-  onFiltroBitacoraChange(campo: 'folio' | 'fechaDesde' | 'fechaHasta', valor: string): void {
-    this.bitacoraCargada = true;
-    this.listadoBitacora.cambiarFiltros({ ...this.filtrosBitacora(), [campo]: valor || undefined });
-  }
-
-  limpiarFiltrosBitacora(): void {
-    this.bitacoraCargada = true;
-    this.listadoBitacora.cambiarFiltros({});
-  }
-
-  onPaginaBitacoraChange(page: number): void {
-    this.bitacoraCargada = true;
-    this.listadoBitacora.cambiarPagina(page);
-  }
-
-  onSizeBitacoraChange(size: number): void {
-    this.bitacoraCargada = true;
-    this.listadoBitacora.cambiarTamano(size);
-  }
-
-  /** S9: click en folio lo copia al portapapeles. */
-  copiarFolio(folio: string): void {
-    const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
-    if (!clipboard) {
-      this.notifications.info(`Folio: ${folio}`);
-      return;
-    }
-    clipboard.writeText(folio).then(
-      () => this.notifications.success(`Folio ${folio} copiado al portapapeles`),
-      () => this.notifications.info(`Folio: ${folio}`)
-    );
   }
 
   /**
@@ -158,21 +102,9 @@ export class PanelAutorizadorComponent implements OnInit {
   onAprobar(orden: Orden): void {
     if (!orden.id) return;
 
-    this.loading.set(true);
-    this.success.set('');
-
-    this.ordenService.aprobarOrden(orden.id).subscribe({
-      next: () => {
-        this.success.set(`✓ Orden ${orden.folio} aprobada exitosamente.`);
-        this.loading.set(false);
-        setTimeout(() => {
-          this.loadOrdenes();
-        }, 1000);
-      },
-      error: (err) => {
-        this.loading.set(false);
-        this.notifications.errorHttp('Error al aprobar la orden', err);
-      }
+    this.accion(this.ordenService.aprobarOrden(orden.id), {
+      exito: () => `✓ Orden ${orden.folio} aprobada exitosamente.`,
+      error: 'Error al aprobar la orden'
     });
   }
 
@@ -195,23 +127,14 @@ export class PanelAutorizadorComponent implements OnInit {
       return;
     }
 
-    this.loading.set(true);
-    this.success.set('');
     const motivo = this.rejectForm.get('motivo')?.value;
 
-    this.ordenService.rechazarOrden(ordenId, motivo).subscribe({
-      next: (orden) => {
-        this.success.set(`✓ Orden ${orden.folio} rechazada. El comprador recibirá la notificación.`);
+    this.accion(this.ordenService.rechazarOrden(ordenId, motivo), {
+      exito: (orden) => `✓ Orden ${orden.folio} rechazada. El comprador recibirá la notificación.`,
+      error: 'Error al rechazar la orden',
+      alExito: () => {
         this.showRejectForm.set(false);
         this.selectedOrdenId.set(null);
-        this.loading.set(false);
-        setTimeout(() => {
-          this.loadOrdenes();
-        }, 1000);
-      },
-      error: (err) => {
-        this.loading.set(false);
-        this.notifications.errorHttp('Error al rechazar la orden', err);
       }
     });
   }

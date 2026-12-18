@@ -53,7 +53,8 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
     createOrden: vi.fn(),
     actualizarOrden: vi.fn(),
     enviarOrden: vi.fn(),
-    corregirOrden: vi.fn()
+    corregirOrden: vi.fn(),
+    deleteOrden: vi.fn()
   };
 
   async function setup(ordenes: any[] = []): Promise<void> {
@@ -923,6 +924,65 @@ describe('PanelCompradorComponent — importes y subtotal', () => {
         titulo: 'Error al enviar la orden', mensaje: 'Error interno del servidor'
       }));
       expect(component.loading()).toBe(false);
+    });
+
+    it('PRESERVE: enviar con éxito → alerta "✓ Orden X enviada a autorización.", loading=false y recarga a los 1000 ms', async () => {
+      await setupToast();
+      ordenService.enviarOrden.mockReturnValue(of({ ...borrador, estatus: 'ENVIADA' }));
+      component.onEnviar(borrador);
+      render();
+      expect(ordenService.enviarOrden).toHaveBeenCalledWith(7);
+      expect(el.querySelector('.alert-success')?.textContent?.trim()).toBe('✓ Orden OC-2025-0007 enviada a autorización.');
+      expect(component.loading()).toBe(false);
+      ordenService.getOrdenesPaginadas.mockClear();
+      vi.advanceTimersByTime(999);
+      expect(ordenService.getOrdenesPaginadas).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(ordenService.getOrdenesPaginadas).toHaveBeenCalledTimes(1);
+      expect(notifications.notificaciones()).toEqual([]);
+    });
+
+    it('PRESERVE: destruir el panel cancela la recarga diferida tras enviar', async () => {
+      await setupToast();
+      ordenService.enviarOrden.mockReturnValue(of({ ...borrador, estatus: 'ENVIADA' }));
+      component.onEnviar(borrador);
+      ordenService.getOrdenesPaginadas.mockClear();
+      fixture.destroy();
+      vi.advanceTimersByTime(2000);
+      expect(ordenService.getOrdenesPaginadas).not.toHaveBeenCalled();
+    });
+
+    it('PRESERVE: eliminar confirmado → deleteOrden(id), alerta "✓ Orden X eliminada." y recarga inmediata', async () => {
+      await setupToast();
+      const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      try {
+        ordenService.deleteOrden.mockReset().mockReturnValue(of(undefined));
+        ordenService.getOrdenesPaginadas.mockClear();
+        component.onEliminar(borrador);
+        render();
+        expect(confirmSpy).toHaveBeenCalledWith('¿Eliminar la orden OC-2025-0007? Esta acción no se puede deshacer.');
+        expect(ordenService.deleteOrden).toHaveBeenCalledWith(7);
+        expect(el.querySelector('.alert-success')?.textContent?.trim()).toBe('✓ Orden OC-2025-0007 eliminada.');
+        expect(component.loading()).toBe(false);
+        expect(ordenService.getOrdenesPaginadas).toHaveBeenCalledTimes(1);
+      } finally {
+        confirmSpy.mockRestore();
+      }
+    });
+
+    it('PRESERVE: eliminar con error HTTP → toast "Error al eliminar la orden" y loading=false', async () => {
+      await setupToast();
+      const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      try {
+        ordenService.deleteOrden.mockReset().mockReturnValue(throwError(() => apiError(409, 'Solo se eliminan BORRADOR')));
+        component.onEliminar(borrador);
+        expect(unicoToast()).toEqual(expect.objectContaining({
+          titulo: 'Error al eliminar la orden', mensaje: 'Solo se eliminan BORRADOR'
+        }));
+        expect(component.loading()).toBe(false);
+      } finally {
+        confirmSpy.mockRestore();
+      }
     });
 
     it('corregir: error HTTP → toast "Error al corregir la orden"', async () => {

@@ -29,10 +29,7 @@
         [class.orden-rechazada]="orden.estatus === 'RECHAZADA'"
       >
         <!-- MOTIVO (solo RECHAZADA) -->
-        <div class="motivo-rechazo" *ngIf="orden.estatus === 'RECHAZADA' && orden.motivoRechazo">
-          <p class="motivo-label">📋 Motivo del Rechazo:</p>
-          <p class="motivo-texto">{{ orden.motivoRechazo }}</p>
-        </div>
+        <app-motivo-rechazo *ngIf="orden.estatus === 'RECHAZADA' && orden.motivoRechazo" [motivo]="orden.motivoRechazo"></app-motivo-rechazo>
 
         <!-- EDITAR / ENVIAR / ELIMINAR (solo BORRADOR) -->
         <div class="orden-actions" *ngIf="orden.estatus === 'BORRADOR'">

@@ -6,16 +6,18 @@ import { OrdenService } from '../../services/orden.service';
 import { NotificationService } from '../../services/notification.service';
 import { FiltrosOrden, Orden, EstadusOrden } from '../../models';
 import { crearListadoPaginado } from '../../utils/listado-paginado';
+import { crearAccion } from '../../utils/accion';
 import { OrdenCardComponent } from '../orden-card/orden-card.component';
 import { FiltrosOrdenesComponent } from '../filtros-ordenes/filtros-ordenes.component';
 import { PaginadorComponent } from '../paginador/paginador.component';
 import { PanelLayoutComponent } from '../panel-layout/panel-layout.component';
 import { OrdenFormDialogComponent } from '../orden-form-dialog/orden-form-dialog.component';
+import { MotivoRechazoComponent } from '../motivo-rechazo/motivo-rechazo.component';
 
 @Component({
   selector: 'app-panel-comprador',
   standalone: true,
-  imports: [CommonModule, OrdenCardComponent, FiltrosOrdenesComponent, PaginadorComponent, PanelLayoutComponent, OrdenFormDialogComponent],
+  imports: [CommonModule, OrdenCardComponent, FiltrosOrdenesComponent, PaginadorComponent, PanelLayoutComponent, OrdenFormDialogComponent, MotivoRechazoComponent],
   templateUrl: './panel-comprador.component.html',
   styleUrls: ['./panel-comprador.component.css']
 })
@@ -41,6 +43,8 @@ export class PanelCompradorComponent implements OnInit {
 
   readonly loading = signal(false);
   readonly success = signal('');
+  /** S6: acciones sobre una orden (loading, alerta de éxito, toast de error y recarga). */
+  private readonly accion = crearAccion({ loading: this.loading, success: this.success, recargar: () => this.loadOrdenes() });
   /** Modal del formulario de orden (crear / editar BORRADOR / corregir RECHAZADA). */
   private readonly ordenDialog = viewChild.required(OrdenFormDialogComponent);
 
@@ -96,21 +100,9 @@ export class PanelCompradorComponent implements OnInit {
   onEnviar(orden: Orden): void {
     if (!orden.id) return;
 
-    this.loading.set(true);
-    this.success.set('');
-
-    this.ordenService.enviarOrden(orden.id).subscribe({
-      next: () => {
-        this.success.set(`✓ Orden ${orden.folio} enviada a autorización.`);
-        this.loading.set(false);
-        setTimeout(() => {
-          this.loadOrdenes();
-        }, 1000);
-      },
-      error: (err) => {
-        this.loading.set(false);
-        this.notifications.errorHttp('Error al enviar la orden', err);
-      }
+    this.accion(this.ordenService.enviarOrden(orden.id), {
+      exito: () => `✓ Orden ${orden.folio} enviada a autorización.`,
+      error: 'Error al enviar la orden'
     });
   }
 
@@ -123,19 +115,10 @@ export class PanelCompradorComponent implements OnInit {
     const confirmado = confirm(`¿Eliminar la orden ${orden.folio}? Esta acción no se puede deshacer.`);
     if (!confirmado) return;
 
-    this.loading.set(true);
-    this.success.set('');
-
-    this.ordenService.deleteOrden(orden.id).subscribe({
-      next: () => {
-        this.success.set(`✓ Orden ${orden.folio} eliminada.`);
-        this.loading.set(false);
-        this.loadOrdenes();
-      },
-      error: (err) => {
-        this.loading.set(false);
-        this.notifications.errorHttp('Error al eliminar la orden', err);
-      }
+    this.accion(this.ordenService.deleteOrden(orden.id), {
+      exito: () => `✓ Orden ${orden.folio} eliminada.`,
+      error: 'Error al eliminar la orden',
+      recargaInmediata: true
     });
   }
 
