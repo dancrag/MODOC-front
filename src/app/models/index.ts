@@ -107,11 +107,33 @@ export interface FiltrosBitacora {
   fechaHasta?: string;
 }
 
+export enum Avatar {
+  HOMBRE_BIGOTE = 'HOMBRE_BIGOTE',
+  DINOSAURIO_LENTES = 'DINOSAURIO_LENTES',
+  ROBOT = 'ROBOT',
+  PINGUINO_TATUAJES = 'PINGUINO_TATUAJES'
+}
+
+export const AVATAR_IMAGES: Record<Avatar, string> = {
+  [Avatar.HOMBRE_BIGOTE]: 'assets/avatars/hombre-bigote.svg',
+  [Avatar.DINOSAURIO_LENTES]: 'assets/avatars/dinosaurio-lentes.svg',
+  [Avatar.ROBOT]: 'assets/avatars/robot.svg',
+  [Avatar.PINGUINO_TATUAJES]: 'assets/avatars/pinguino-tatuajes.svg'
+};
+
+export const AVATAR_LABELS: Record<Avatar, string> = {
+  [Avatar.HOMBRE_BIGOTE]: 'Hombre con bigote',
+  [Avatar.DINOSAURIO_LENTES]: 'Dinosaurio con lentes',
+  [Avatar.ROBOT]: 'Robot',
+  [Avatar.PINGUINO_TATUAJES]: 'Pingüino con tatuajes'
+};
+
 export interface User {
   id: string;
   nombre: string;
   email: string;
   roles: string[];
+  avatar?: Avatar;
 }
 
 export type { ApiError } from './api-error';

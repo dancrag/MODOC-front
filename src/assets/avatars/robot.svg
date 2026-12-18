@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <defs>
+    <linearGradient id="metal" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#90a4ae"/>
+      <stop offset="50%" style="stop-color:#607d8b"/>
+      <stop offset="100%" style="stop-color:#455a64"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#4fc3f7"/>
+      <stop offset="100%" style="stop-color:#0288d1"/>
+    </linearGradient>
+    <linearGradient id="glow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" style="stop-color:#b3e5fc"/>
+      <stop offset="100%" style="stop-color:#4fc3f7"/>
+    </linearGradient>
+    <filter id="shadow-robot" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="2" dy="4" stdDeviation="3" flood-opacity="0.4"/>
+    </filter>
+  </defs>
+  <!-- Antena -->
+  <line x1="50" y1="8" x2="50" y2="20" stroke="#78909c" stroke-width="4"/>
+  <circle cx="50" cy="6" r="5" fill="#f44336">
+    <animate attributeName="opacity" values="1;0.3;1" dur="1.5s" repeatCount="indefinite"/>
+  </circle>
+  <!-- Cabeza -->
+  <rect x="18" y="20" width="64" height="55" rx="12" fill="url(#metal)" filter="url(#shadow-robot)"/>
+  <!-- Tornillos -->
+  <circle cx="25" cy="28" r="4" fill="#37474f"/>
+  <circle cx="75" cy="28" r="4" fill="#37474f"/>
+  <circle cx="25" cy="67" r="4" fill="#37474f"/>
+  <circle cx="75" cy="67" r="4" fill="#37474f"/>
+  <!-- Pantalla facial -->
+  <rect x="28" y="35" width="44" height="25" rx="5" fill="url(#screen)"/>
+  <!-- Ojos LED -->
+  <rect x="33" y="40" width="12" height="15" rx="2" fill="url(#glow)"/>
+  <rect x="55" y="40" width="12" height="15" rx="2" fill="url(#glow)"/>
+  <!-- Pupilas -->
+  <rect x="36" y="47" width="6" height="6" fill="#01579b"/>
+  <rect x="58" y="47" width="6" height="6" fill="#01579b"/>
+  <!-- Boca rejilla -->
+  <rect x="35" y="70" width="30" height="8" rx="2" fill="#37474f"/>
+  <line x1="40" y1="70" x2="40" y2="78" stroke="#546e7a" stroke-width="2"/>
+  <line x1="50" y1="70" x2="50" y2="78" stroke="#546e7a" stroke-width="2"/>
+  <line x1="60" y1="70" x2="60" y2="78" stroke="#546e7a" stroke-width="2"/>
+  <!-- Orejas/audífonos -->
+  <rect x="8" y="40" width="10" height="20" rx="3" fill="url(#metal)"/>
+  <rect x="82" y="40" width="10" height="20" rx="3" fill="url(#metal)"/>
+  <!-- Luces laterales -->
+  <circle cx="13" cy="50" r="3" fill="#4caf50">
+    <animate attributeName="fill" values="#4caf50;#8bc34a;#4caf50" dur="2s" repeatCount="indefinite"/>
+  </circle>
+  <circle cx="87" cy="50" r="3" fill="#4caf50">
+    <animate attributeName="fill" values="#4caf50;#8bc34a;#4caf50" dur="2s" repeatCount="indefinite"/>
+  </circle>
+</svg>

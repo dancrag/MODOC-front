@@ -5,6 +5,10 @@
       <p class="subtitle">Revisión y Aprobación de Órdenes</p>
     </div>
     <div class="user-section">
+      <button class="avatar-btn" (click)="openAvatarSelector()" title="Cambiar avatar">
+        <img *ngIf="currentUser()?.avatar" [src]="getAvatarImage(currentUser()!.avatar!)" class="avatar-img" alt="Avatar">
+        <span *ngIf="!currentUser()?.avatar" class="avatar-placeholder">👤</span>
+      </button>
       <span class="user-info">{{ currentUser()?.nombre }}</span>
       <button (click)="onLogout()" class="btn btn-logout">Cerrar Sesión</button>
     </div>
@@ -248,6 +252,29 @@
           </div>
         </form>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL SELECTOR DE AVATAR -->
+  <div *ngIf="showAvatarSelector()" class="modal-overlay" (click)="closeAvatarSelector()">
+    <div class="modal avatar-modal" (click)="$event.stopPropagation()">
+      <div class="modal-header">
+        <h2>Elegir Avatar</h2>
+        <button (click)="closeAvatarSelector()" class="btn-close">✕</button>
+      </div>
+      <div class="avatar-grid">
+        <button
+          *ngFor="let avatar of availableAvatars"
+          class="avatar-option"
+          [class.selected]="currentUser()?.avatar === avatar.value"
+          (click)="selectAvatar(avatar.value)"
+          [disabled]="savingAvatar()"
+        >
+          <img [src]="avatar.image" [alt]="avatar.label" class="avatar-option-img">
+          <span class="avatar-label">{{ avatar.label }}</span>
+        </button>
+      </div>
+      <p *ngIf="savingAvatar()" class="saving-text">Guardando...</p>
     </div>
   </div>
 </div>
