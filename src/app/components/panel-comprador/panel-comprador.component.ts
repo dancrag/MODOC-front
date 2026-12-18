@@ -11,18 +11,17 @@ import { FiltrosOrden, Orden, Pagina, TipoOrden, Unidad, EstadusOrden } from '..
 import { calcularImporte, extraerPartidas } from '../../utils/importes';
 import { fechaLocalISO } from '../../utils/fechas';
 import { SoloDecimalDirective } from '../../directives/solo-decimal.directive';
-import { OrdenPartidasComponent } from '../orden-partidas/orden-partidas.component';
+import { OrdenCardComponent } from '../orden-card/orden-card.component';
 import { FiltrosOrdenesComponent } from '../filtros-ordenes/filtros-ordenes.component';
 import { PaginadorComponent } from '../paginador/paginador.component';
 import { PanelLayoutComponent } from '../panel-layout/panel-layout.component';
-import { DESCARGAR_ARCHIVO } from '../../utils/descarga';
 
 const IVA_TASA = 0.16;
 
 @Component({
   selector: 'app-panel-comprador',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, OrdenPartidasComponent, SoloDecimalDirective, FiltrosOrdenesComponent, PaginadorComponent, PanelLayoutComponent],
+  imports: [CommonModule, ReactiveFormsModule, OrdenCardComponent, SoloDecimalDirective, FiltrosOrdenesComponent, PaginadorComponent, PanelLayoutComponent],
   templateUrl: './panel-comprador.component.html',
   styleUrls: ['./panel-comprador.component.css']
 })
@@ -32,7 +31,6 @@ export class PanelCompradorComponent implements OnInit {
   private readonly ordenService = inject(OrdenService);
   private readonly router = inject(Router);
   private readonly notifications = inject(NotificationService);
-  private readonly descargarArchivo = inject(DESCARGAR_ARCHIVO);
 
   readonly currentUser = this.authService.currentUser;
 
@@ -527,35 +525,6 @@ export class PanelCompradorComponent implements OnInit {
       error: (err) => {
         this.loading.set(false);
         this.notifications.errorHttp('Error al corregir la orden', err);
-      }
-    });
-  }
-
-  /** S27: ids de las órdenes cuyo PDF se está generando (bloquea solo su botón). */
-  readonly exportandoPdf = signal<ReadonlySet<number>>(new Set());
-
-  exportando(id: number | undefined): boolean {
-    return id != null && this.exportandoPdf().has(id);
-  }
-
-  /** S27: descarga el PDF de una orden APROBADA con el nombre que envía el backend. */
-  onExportarPdf(orden: Orden): void {
-    const id = orden.id;
-    if (id == null || this.exportando(id)) return;
-    this.exportandoPdf.update(s => new Set(s).add(id));
-    const terminar = () => this.exportandoPdf.update(s => {
-      const n = new Set(s);
-      n.delete(id);
-      return n;
-    });
-    this.ordenService.descargarPdf(id, `${orden.folio}.pdf`).subscribe({
-      next: ({ blob, nombreArchivo }) => {
-        terminar();
-        this.descargarArchivo(blob, nombreArchivo);
-      },
-      error: (err) => {
-        terminar();
-        this.notifications.errorHttp('Error al exportar el PDF', err);
       }
     });
   }

@@ -1,0 +1,139 @@
+/* El host lleva la clase .orden-card; cada panel ajusta las variables desde su CSS. */
+:host {
+  display: block;
+  background: white;
+  border: 1px solid #e1e4e8;
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 15px;
+  transition: all 0.3s ease;
+}
+
+:host:hover {
+  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+}
+
+.orden-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 15px;
+  padding-bottom: 15px;
+  border-bottom: 1px solid #eee;
+}
+
+.orden-header h3 {
+  margin: 0;
+  color: #333;
+  font-family: inherit;
+}
+
+.text-muted {
+  color: var(--orden-subtitulo-color, #666);
+  font-size: var(--orden-subtitulo-tamano, 14px);
+  margin: var(--orden-subtitulo-margen, 4px 0 0 0);
+}
+
+.orden-status {
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.orden-status.status-borrador {
+  background: #f0f0f0;
+  color: #666;
+}
+
+.orden-status.status-enviada {
+  background: #e1f5fe;
+  color: #0288d1;
+}
+
+.orden-status.status-aprobada {
+  background: #e8f5e9;
+  color: #2e7d32;
+}
+
+.orden-status.status-rechazada {
+  background: #ffebee;
+  color: #c62828;
+}
+
+.orden-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 15px;
+  margin-bottom: var(--orden-detalles-margen, 0);
+}
+
+.detail {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+}
+
+.detail .label {
+  color: #666;
+  font-weight: 500;
+}
+
+.detail span {
+  color: #333;
+}
+
+.amount {
+  color: #2e7d32;
+  font-weight: 600;
+  font-size: 16px;
+}
+
+/* S27: exportar PDF y datos de aprobación */
+.aprobacion {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+  color: #555;
+}
+
+.orden-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 15px;
+  padding-top: 15px;
+  border-top: 1px solid #eee;
+}
+
+.btn {
+  flex: 1;
+  padding: 10px 16px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  text-align: center;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-secondary {
+  background: white;
+  color: #667eea;
+  border: 2px solid #667eea;
+}
+
+.btn-secondary:hover {
+  background: #f5f5f5;
+}
+
+@media (max-width: 768px) {
+  .orden-header {
+    flex-direction: column;
+    gap: 10px;
+  }
+}

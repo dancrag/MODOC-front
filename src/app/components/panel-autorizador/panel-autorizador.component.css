@@ -169,89 +169,12 @@
   font-size: 20px;
 }
 
+/* Ajustes de la tarjeta (app-orden-card) para conservar su aspecto en este panel */
 .orden-card {
-  background: white;
-  border: 1px solid #e1e4e8;
-  border-radius: 8px;
-  padding: 20px;
-  margin-bottom: 15px;
-  transition: all 0.3s ease;
-}
-
-.orden-card:hover {
-  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
-}
-
-.orden-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 15px;
-  padding-bottom: 15px;
-  border-bottom: 1px solid #eee;
-}
-
-.orden-header h3 {
-  margin: 0;
-  color: #333;
-  font-family: inherit;
-}
-
-.text-muted {
-  color: #666;
-  font-size: 14px;
-  margin: 4px 0 0 0;
-}
-
-.orden-status {
-  padding: 6px 12px;
-  border-radius: 20px;
-  font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
-}
-
-.orden-status.status-enviada {
-  background: #e1f5fe;
-  color: #0288d1;
-}
-
-.orden-status.status-aprobada {
-  background: #e8f5e9;
-  color: #2e7d32;
-}
-
-.orden-status.status-rechazada {
-  background: #ffebee;
-  color: #c62828;
-}
-
-.orden-details {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 15px;
-  margin-bottom: 20px;
-}
-
-.detail {
-  display: flex;
-  justify-content: space-between;
-  font-size: 14px;
-}
-
-.detail .label {
-  color: #666;
-  font-weight: 500;
-}
-
-.detail span {
-  color: #333;
-}
-
-.amount {
-  color: #2e7d32;
-  font-weight: 600;
-  font-size: 16px;
+  --orden-detalles-margen: 20px;
+  --orden-subtitulo-color: #999;
+  --orden-subtitulo-tamano: 12px;
+  --orden-subtitulo-margen: 5px 0 0 0;
 }
 
 .orden-actions {
@@ -350,11 +273,6 @@
 }
 
 @media (max-width: 768px) {
-  .orden-header {
-    flex-direction: column;
-    gap: 10px;
-  }
-
   .orden-actions {
     flex-direction: column;
   }
@@ -362,13 +280,6 @@
   .modal {
     width: 95%;
   }
-}
-
-/* S27: exportar PDF y datos de aprobación */
-.aprobacion {
-  margin: 8px 0 0;
-  font-size: 0.85rem;
-  color: #555;
 }
 
 /* S6: tabs del panel */
